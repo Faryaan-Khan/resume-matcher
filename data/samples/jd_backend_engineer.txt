@@ -1,0 +1,27 @@
+Backend Software Engineer
+
+About the role:
+We are looking for a Backend Software Engineer to design, build, and maintain the
+services that power our platform. You will work on REST APIs, database design, and
+cloud infrastructure alongside a small, collaborative engineering team.
+
+Responsibilities:
+- Design and build scalable REST APIs in Python
+- Write clean, well-tested code and participate in code reviews
+- Manage relational databases and optimize SQL queries (PostgreSQL)
+- Containerize services with Docker and deploy to AWS
+- Maintain CI/CD pipelines and automate testing
+- Collaborate using Git and Agile workflows
+
+Required skills:
+- Strong proficiency in Python
+- Solid understanding of SQL and PostgreSQL
+- Experience building REST APIs (Flask or FastAPI)
+- Familiarity with Docker and containerization
+- Experience deploying to AWS
+- Version control with Git
+- Comfortable working in a Linux environment
+
+Nice to have:
+- Experience with CI/CD pipelines
+- Knowledge of microservices architecture

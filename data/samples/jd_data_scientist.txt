@@ -1,0 +1,25 @@
+Data Scientist
+
+About the role:
+Our analytics team is hiring a Data Scientist to turn messy data into clear,
+actionable insight. You will build predictive models, run experiments, and
+communicate findings to non-technical stakeholders.
+
+Responsibilities:
+- Build and evaluate machine learning models
+- Clean, transform, and analyze large datasets with pandas and NumPy
+- Write efficient SQL to pull data from the warehouse
+- Design and interpret A/B tests using statistics
+- Build dashboards and data visualizations for stakeholders
+- Communicate results clearly to non-technical audiences
+
+Required skills:
+- Strong Python skills, especially pandas, NumPy, and scikit-learn
+- Solid grounding in statistics and machine learning
+- Proficiency in SQL
+- Experience with data visualization (Tableau or matplotlib)
+- Ability to explain technical results to a general audience
+
+Nice to have:
+- Experience with TensorFlow or deep learning
+- Familiarity with natural language processing (NLP)
