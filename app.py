@@ -1,5 +1,326 @@
+"""
+app.py
+------
+The Streamlit UI, styled in the light "Apple glass on neumorphic grey" look.
+
+Same logic as before (parser -> matcher -> suggester, with caching and
+session_state). The visual difference is split in two:
+  - The header, score card, and skill pills are drawn here as our own HTML,
+    so they match the mockup exactly and never break.
+  - The native Streamlit widgets (uploader, text boxes, tabs, buttons) get the
+    glass look from styles.NATIVE_GLASS_CSS, which is the removable/fragile part.
+"""
+
 import streamlit as st
 
-st.set_page_config(page_title="Resume Matcher", page_icon="📄")
-st.title("Resume Matcher 📄")
-st.write("See you soon — match your resume to any job description.")
+import config
+import styles
+from parser import extract_text
+from matcher import load_skills, match_resume_to_jd
+from suggester import generate_suggestions, generate_cover_letter, has_api_key
+
+
+st.set_page_config(page_title="Resume Matcher", page_icon=":material/description:", layout="wide")
+
+# Inject the CSS. PAGE_CSS is safe; NATIVE_GLASS_CSS is the fragile block ->
+# comment out the second line if a Streamlit upgrade ever breaks the widgets.
+st.markdown(styles.PAGE_CSS, unsafe_allow_html=True)
+st.markdown(styles.NATIVE_GLASS_CSS, unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# Cached "load once" resources
+# ---------------------------------------------------------------------------
+@st.cache_resource
+def get_skills():
+    return load_skills()
+
+
+# ---------------------------------------------------------------------------
+# Shared glass styling for our own HTML cards
+# ---------------------------------------------------------------------------
+GLASS_CARD = (
+    "background:linear-gradient(160deg,rgba(255,255,255,0.42) 0%,"
+    "rgba(255,255,255,0.14) 55%,rgba(255,255,255,0.24) 100%);"
+    "backdrop-filter:blur(24px) saturate(1.5);"
+    "-webkit-backdrop-filter:blur(24px) saturate(1.5);"
+    "border:1px solid rgba(255,255,255,0.7);border-radius:22px;"
+    "box-shadow:13px 13px 30px rgba(164,169,178,0.5),"
+    "-10px -10px 24px rgba(255,255,255,0.85),"
+    "inset 0 1px 0 rgba(255,255,255,0.75);padding:22px 24px;"
+)
+
+PILL = (
+    "display:inline-block;font-size:13px;padding:8px 16px;border-radius:999px;"
+    "margin:0 8px 10px 0;"
+    "background:linear-gradient(160deg,rgba(255,255,255,0.5),rgba(255,255,255,0.2));"
+    "border:1px solid rgba(255,255,255,0.7);"
+    "box-shadow:4px 4px 9px rgba(164,169,178,0.38),"
+    "-3px -3px 7px rgba(255,255,255,0.8),inset 0 1px 0 rgba(255,255,255,0.7);"
+)
+
+
+def msym(name: str, size: int = 20, color: str = "#3a4048") -> str:
+    """Return inline HTML for a Material Symbols outline icon."""
+    return (f'<span class="material-symbols-outlined" '
+            f'style="font-size:{size}px;color:{color};">{name}</span>')
+
+
+def score_band(score: float):
+    """Muted, on-palette colour + label word for the match band."""
+    if score >= 0.70:
+        return "#4f6b57", "Strong match"     # muted green
+    if score >= 0.40:
+        return "#8a7350", "Moderate match"    # muted amber
+    return "#84565f", "Weak match"            # muted rose
+
+
+# ---------------------------------------------------------------------------
+# Our own HTML components (glass — robust, version-proof)
+# ---------------------------------------------------------------------------
+def render_header():
+    st.markdown(
+        f"""
+        <div style="{GLASS_CARD} margin-bottom:1.3rem;">
+          <div style="display:flex;align-items:center;gap:11px;">
+            {msym("description", 30, "#3a4048")}
+            <span style="font-size:1.8rem;font-weight:700;color:#2f343d;">Resume</span>
+            {msym("swap_horiz", 24, "#6b7280")}
+            <span style="font-size:1.8rem;font-weight:700;color:#2f343d;">Job Matcher</span>
+          </div>
+          <div style="color:#5a606b;margin-top:0.35rem;font-size:1.02rem;">
+            See how well your resume matches a job — explainable scores,
+            a skills gap list, and AI-written suggestions.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_score(overall: float):
+    pct = round(overall * 100)
+    color, label = score_band(overall)
+    st.markdown(
+        f"""
+        <div style="{GLASS_CARD} margin-bottom:1rem;">
+          <div style="font-size:0.95rem;color:#5a606b;margin-bottom:0.3rem;">
+            Overall match
+          </div>
+          <div style="display:flex;align-items:baseline;gap:0.7rem;">
+            <span style="font-size:3rem;font-weight:700;color:{color};">{pct}%</span>
+            <span style="font-size:1.05rem;font-weight:600;color:#5a606b;">{label}</span>
+          </div>
+          <div style="height:16px;border-radius:999px;background:rgba(255,255,255,0.25);
+               box-shadow:inset 2px 2px 5px rgba(164,169,178,0.55),
+               inset -2px -2px 4px rgba(255,255,255,0.85);
+               margin-top:0.6rem;overflow:hidden;">
+            <div style="width:{pct}%;height:100%;border-radius:999px;background:{color};"></div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_skill_card(title: str, skills, kind: str):
+    if kind == "matched":
+        text_color, empty = "#4f6b57", "None of the job's skills were found in the resume."
+        head_icon = msym("check_circle", 20, "#4f6b57")
+    else:
+        text_color, empty = "#84565f", "No gaps — the resume covers every listed skill."
+        head_icon = msym("warning", 20, "#84565f")
+
+    if skills:
+        body = "".join(
+            f'<span style="{PILL}color:{text_color};">{s}</span>' for s in skills
+        )
+    else:
+        body = f'<div style="color:#6b7280;font-size:0.9rem;">{empty}</div>'
+
+    st.markdown(
+        f"""
+        <div style="{GLASS_CARD} margin-bottom:0.6rem;min-height:120px;">
+          <div style="display:flex;align-items:center;gap:8px;font-size:1rem;
+               font-weight:600;color:#3a4048;margin-bottom:0.7rem;">
+            {head_icon}<span>{title}</span>
+          </div>
+          <div style="line-height:2.1;">{body}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def init_state():
+    defaults = {
+        "analyzed": False, "resume_text": "", "jd_text": "",
+        "match": None, "suggestions": None, "cover_letter": None,
+    }
+    for key, value in defaults.items():
+        st.session_state.setdefault(key, value)
+
+
+init_state()
+
+
+# ---------------------------------------------------------------------------
+# SIDEBAR
+# ---------------------------------------------------------------------------
+with st.sidebar:
+    st.header(":material/settings: Settings")
+    byok_key = st.text_input(
+        "OpenAI API key", type="password", placeholder="sk-...",
+        help="Used only for AI suggestions & the cover letter. "
+             "Bring your own key — it is never stored.",
+    )
+    if has_api_key(byok_key):
+        st.success("API key detected", icon=":material/check_circle:")
+    else:
+        st.caption("No key yet — AI features are off until you add one.")
+
+    st.divider()
+    st.caption(
+        ":material/lock: **Privacy:** your resume is processed in memory and never "
+        "stored. For the AI features, your resume + job description text are sent to OpenAI."
+    )
+    path_label = "B (local)" if config.SEMANTIC_BACKEND == "local" else "A (OpenAI)"
+    st.caption(f"Semantic backend: Path {path_label} · LLM: `{config.LLM_MODEL}`")
+
+
+# ---------------------------------------------------------------------------
+# MAIN
+# ---------------------------------------------------------------------------
+render_header()
+
+col_left, col_right = st.columns(2, gap="large")
+with col_left:
+    resume_file = st.file_uploader("Your resume (PDF or DOCX)", type=["pdf", "docx"])
+with col_right:
+    jd_input = st.text_area(
+        "Job description (paste the text)", height=210,
+        placeholder="Paste the full job posting here...",
+    )
+
+analyze = st.button("Analyze match", icon=":material/search:",
+                    type="primary", use_container_width=True)
+
+
+# ---------------------------------------------------------------------------
+# Run analysis
+# ---------------------------------------------------------------------------
+if analyze:
+    if resume_file is None:
+        st.error("Please upload a resume (PDF or DOCX) first.")
+    elif not jd_input.strip():
+        st.error("Please paste a job description first.")
+    else:
+        with st.spinner("Reading your resume..."):
+            parsed = extract_text(resume_file, resume_file.name)
+        if not parsed.ok:
+            st.error(parsed.message)
+        else:
+            with st.spinner("Scoring the match..."):
+                match = match_resume_to_jd(parsed.text, jd_input, get_skills())
+            st.session_state.resume_text = parsed.text
+            st.session_state.jd_text = jd_input
+            st.session_state.match = match
+            st.session_state.analyzed = True
+            st.session_state.suggestions = None
+            st.session_state.cover_letter = None
+
+
+# ---------------------------------------------------------------------------
+# Results
+# ---------------------------------------------------------------------------
+if st.session_state.analyzed and st.session_state.match:
+    match = st.session_state.match
+
+    st.write("")
+    render_score(match["overall"])
+
+    c1, c2 = st.columns(2, gap="large")
+    with c1:
+        render_skill_card("Matched skills", match["matched_skills"], "matched")
+    with c2:
+        render_skill_card("Missing skills (gaps)", match["missing_skills"], "missing")
+
+    st.write("")
+    tab_sugg, tab_cover, tab_raw = st.tabs(
+        [":material/lightbulb: AI Suggestions",
+         ":material/mail: Cover Letter",
+         ":material/bar_chart: Raw Analysis"]
+    )
+
+    with tab_sugg:
+        st.caption("Specific, gap-focused improvements written by the AI.")
+        key_ready = has_api_key(byok_key)
+        if st.button("Generate suggestions", icon=":material/auto_awesome:",
+                     disabled=not key_ready):
+            with st.spinner("Asking the AI for improvements..."):
+                res = generate_suggestions(
+                    st.session_state.resume_text, st.session_state.jd_text,
+                    match["missing_skills"], byok_key=byok_key,
+                )
+            if res.ok:
+                st.session_state.suggestions = res.suggestions
+            else:
+                st.error(res.message)
+        if not key_ready:
+            st.info("Add your OpenAI key in the sidebar to enable this.")
+        if st.session_state.suggestions:
+            for bullet in st.session_state.suggestions:
+                st.markdown(f"- {bullet}")
+
+    with tab_cover:
+        st.caption("A tailored draft using only real details from your resume.")
+        key_ready = has_api_key(byok_key)
+        name = st.text_input("Your name (optional, for the letter)")
+        if st.button("Generate cover letter", icon=":material/mail:",
+                     disabled=not key_ready):
+            with st.spinner("Drafting your cover letter..."):
+                res = generate_cover_letter(
+                    st.session_state.resume_text, st.session_state.jd_text,
+                    applicant_name=name or None, byok_key=byok_key,
+                )
+            if res.ok:
+                st.session_state.cover_letter = res.cover_letter
+            else:
+                st.error(res.message)
+        if not key_ready:
+            st.info("Add your OpenAI key in the sidebar to enable this.")
+        if st.session_state.cover_letter:
+            st.text_area("Cover letter (editable)",
+                         st.session_state.cover_letter, height=420)
+            st.download_button("Download as .txt", st.session_state.cover_letter,
+                               file_name="cover_letter.txt", mime="text/plain",
+                               icon=":material/download:")
+
+    with tab_raw:
+        st.caption("The three signals behind the overall score — nothing hidden.")
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Skill coverage", f"{match['skill_score'] * 100:.0f}%",
+                  help=f"weight {config.WEIGHT_SKILLS:.0%}")
+        m2.metric("Semantic", f"{match['semantic_score'] * 100:.0f}%",
+                  help=f"weight {config.WEIGHT_SEMANTIC:.0%}")
+        m3.metric("Keyword (TF-IDF)", f"{match['keyword_score'] * 100:.0f}%",
+                  help=f"weight {config.WEIGHT_KEYWORD:.0%}")
+        st.markdown("**How the overall score is blended:**")
+        if match["skills_applicable"]:
+            st.markdown(
+                f"`{config.WEIGHT_SKILLS:.0%} skills "
+                f"+ {config.WEIGHT_SEMANTIC:.0%} semantic "
+                f"+ {config.WEIGHT_KEYWORD:.0%} keyword`"
+            )
+        else:
+            st.info(
+                "No recognized skills were found in the job description, so the "
+                "skill signal was dropped and the other two were re-weighted to "
+                "still sum to 100%."
+            )
+        with st.expander("Skills the job description asked for"):
+            st.write(", ".join(match["jd_skills"]) or "(none detected)")
+
+else:
+    st.info("Upload a resume, paste a job description, then click "
+            "**Analyze match** to begin.", icon=":material/upload:")

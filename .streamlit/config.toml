@@ -1,0 +1,14 @@
+# .streamlit/config.toml
+# Light-only theme tuned for the frosted-glass look. Commit this file so the
+# deployed app matches local. (Frosted-glass-on-tint is a light design, so we
+# don't define a dark theme here.)
+
+[theme]
+base = "light"
+font = "sans-serif"
+primaryColor = "#6b7280"              # neutral slate (no red/purple accents)
+backgroundColor = "#c5c9d1"           # grey base (CSS draws the gradient on top)
+secondaryBackgroundColor = "#cdd1d8"  # sidebar / inputs fallback
+textColor = "#2f343d"                 # dark slate body text
+borderColor = "#cfd3da"
+baseRadius = "large"
