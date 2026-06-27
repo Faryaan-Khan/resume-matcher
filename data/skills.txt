@@ -1,0 +1,163 @@
+# skills.txt — curated skills dictionary for the Resume / Job Matcher
+# -------------------------------------------------------------------
+# One skill per line. Lines starting with "#" are comments (ignored).
+# Blank lines are ignored. Matching is case-insensitive.
+# Edit freely: add skills relevant to the roles you care about.
+
+# --- Programming Languages ---
+Python
+Java
+JavaScript
+TypeScript
+C++
+C#
+Go
+Ruby
+PHP
+Swift
+Kotlin
+R
+SQL
+Bash
+Scala
+Rust
+MATLAB
+HTML
+CSS
+
+# --- Web & Backend Frameworks ---
+Flask
+FastAPI
+Django
+Node.js
+Express
+React
+Angular
+Vue
+Spring
+Spring Boot
+REST API
+GraphQL
+jQuery
+Next.js
+
+# --- Databases ---
+PostgreSQL
+MySQL
+MongoDB
+Redis
+SQLite
+Oracle
+SQL Server
+Elasticsearch
+Cassandra
+DynamoDB
+
+# --- Cloud, DevOps & Infrastructure ---
+AWS
+Azure
+Google Cloud
+Docker
+Kubernetes
+CI/CD
+Terraform
+Jenkins
+GitHub Actions
+Linux
+Microservices
+Serverless
+Nginx
+Ansible
+
+# --- Data Science & Machine Learning ---
+pandas
+NumPy
+scikit-learn
+TensorFlow
+PyTorch
+Keras
+Machine Learning
+Deep Learning
+Data Analysis
+Data Visualization
+Statistics
+A/B Testing
+NLP
+Natural Language Processing
+Computer Vision
+Spark
+Hadoop
+Tableau
+Power BI
+matplotlib
+seaborn
+Jupyter
+Big Data
+Data Engineering
+ETL
+SciPy
+
+# --- Tools & Version Control ---
+Git
+GitHub
+GitLab
+Bitbucket
+Jira
+Confluence
+Excel
+VS Code
+Postman
+Slack
+
+# --- Methodologies & Project Skills ---
+Agile
+Scrum
+Kanban
+Project Management
+Risk Management
+Stakeholder Management
+Waterfall
+Product Management
+
+# --- Marketing ---
+SEO
+SEM
+Content Marketing
+Social Media
+Email Marketing
+Digital Marketing
+Google Analytics
+Google Ads
+Meta Ads
+Copywriting
+Brand Management
+PPC
+Content Strategy
+Market Research
+CRM
+HubSpot
+Mailchimp
+Salesforce
+
+# --- Design ---
+Graphic Design
+Photoshop
+Illustrator
+Figma
+UX Design
+UI Design
+Canva
+
+# --- Business & Soft Skills ---
+Communication
+Leadership
+Teamwork
+Problem Solving
+Budgeting
+Financial Analysis
+Customer Service
+Presentation
+Negotiation
+Time Management
+Data Entry
+Accounting
