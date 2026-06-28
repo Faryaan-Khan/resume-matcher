@@ -9,6 +9,16 @@ Repo: https://github.com/Faryaan-Khan/resume-matcher
 ## Demo
 
 
+https://github.com/user-attachments/assets/aa35fc22-a06d-4aa8-ad37-ce56d4896f14
+
+
+<img width="2846" height="1482" alt="image" src="https://github.com/user-attachments/assets/c9f20786-4a22-459b-aacf-4339a1edbcff" />
+
+<img width="2204" height="1490" alt="image" src="https://github.com/user-attachments/assets/3f9c5523-e05a-4d7b-89ff-b04d90252e4e" />
+
+
+
+
 ## What it does
 
 You give it a resume (PDF or DOCX) and a job description. It pulls the text out of the resume, scores how well it matches the job, shows you which skills you're missing, and — if you add an OpenAI key — writes suggestions for fixing the gaps and drafts a cover letter.
