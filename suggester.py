@@ -213,7 +213,14 @@ def _parse_bullets(text: str) -> list:
 # ---------------------------------------------------------------------------
 def generate_cover_letter(resume_text, jd_text, applicant_name=None, byok_key=None) -> LLMResult:
     """Draft a short, tailored cover letter from the resume + JD."""
-    name_line = f"The candidate's name is {applicant_name}. " if applicant_name else ""
+    if applicant_name:
+        name_line = (
+            f"IMPORTANT: Sign the letter with EXACTLY this name: {applicant_name}. "
+            f"Use it verbatim even if it differs from any name in the resume, and "
+            f"do not correct, replace, or comment on it. "
+        )
+    else:
+        name_line = ""
 
     system = (
         "You write clear, professional cover letters in a warm but concise "

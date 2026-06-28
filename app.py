@@ -284,7 +284,11 @@ if st.session_state.analyzed and st.session_state.match:
     with tab_cover:
         st.caption("A tailored draft using only real details from your resume.")
         key_ready = has_api_key(byok_key)
-        name = st.text_input("Your name (optional, for the letter)")
+        name = st.text_input(
+            "Your name (optional, for the letter)",
+            placeholder="Type your name, then press Enter",
+            help="Press Enter after typing so the name is applied before you generate.",
+        )
         if st.button("Generate cover letter", icon=":material/mail:",
                      disabled=not key_ready):
             with st.spinner("Drafting your cover letter..."):
