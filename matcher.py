@@ -1,30 +1,25 @@
 """
 matcher.py
 ----------
-The matching engine. Builds three independent "signals" and blends them.
-
-Built up across Phase 2:
-  PIECE 1 (now): skill coverage + gap analysis   <-- you are here
-  PIECE 2: keyword overlap (TF-IDF)
-  PIECE 3: semantic similarity (Path B local / Path A stub)
-  PIECE 4: blend into one overall score
+The matching engine. Three independent signals blended into one score:
+  SIGNAL 1: skill coverage + gap analysis
+  SIGNAL 2: keyword overlap (TF-IDF)
+  SIGNAL 3: semantic similarity (Path B local / Path A OpenAI) — swappable
+  BLEND:    combine whichever signals apply, using the weights in config.py
 """
 
 import re
 import config
+
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-# ---------------------------------------------------------------------------
+# ===========================================================================
 # Loading the curated skills dictionary
-# ---------------------------------------------------------------------------
+# ===========================================================================
 def load_skills(path: str = None) -> list:
-    """Read data/skills.txt into a list of skill strings.
-
-    Skips blank lines and comment lines (those starting with '#').
-    Returns skills in their original casing (nice for display).
-    """
+    """Read data/skills.txt into a list of skill strings."""
     path = path or config.SKILLS_FILE
     skills = []
     with open(path, "r", encoding="utf-8") as f:
@@ -36,27 +31,11 @@ def load_skills(path: str = None) -> list:
     return skills
 
 
-# ---------------------------------------------------------------------------
+# ===========================================================================
 # Finding which skills appear in a piece of text
-# ---------------------------------------------------------------------------
+# ===========================================================================
 def _skill_pattern(skill: str) -> re.Pattern:
-    r"""Build a regex that finds `skill` as a whole token inside text.
-
-    Why not just `skill in text`? Naive substring matching is wrong:
-      - "R" would match the 'r' inside thousands of words
-      - "Java" would match inside "JavaScript"
-      - "Go" would match inside "going"
-    So we require the skill NOT to be glued to other letters/digits.
-
-    Pieces of the pattern:
-      (?<!\w)  -> not preceded by a word char (letter/digit/underscore)
-      <skill>  -> the skill itself, regex-escaped so "C++", "C#", "CI/CD",
-                  "Node.js" are matched literally, not as regex symbols
-      s?       -> allow an optional trailing 's', so "REST API" also matches
-                  "REST APIs" (handles simple plurals)
-      (?!\w)   -> not followed by a word char
-    We match on lowercased text, so it's case-insensitive.
-    """
+    r"""Build a regex that finds `skill` as a whole token inside text."""
     escaped = re.escape(skill.lower())
     return re.compile(r"(?<!\w)" + escaped + r"s?(?!\w)")
 
@@ -71,85 +50,59 @@ def find_skills_in_text(text: str, skills: list) -> set:
     return found
 
 
-# ---------------------------------------------------------------------------
+# ===========================================================================
 # SIGNAL 1: Skill coverage + gap analysis
-# ---------------------------------------------------------------------------
+# ===========================================================================
 def skill_coverage(resume_text: str, jd_text: str, skills: list = None) -> dict:
-    """Measure how many of the JOB'S skills the RESUME actually covers.
-
-    Logic:
-      1. Find skills the job description asks for (jd_skills).
-      2. Find skills the resume mentions (resume_skills).
-      3. matched = in BOTH  (good); missing = in job but NOT resume (gaps).
-      4. coverage score = matched / jd_skills   (0.0 to 1.0)
-
-    Returns a dict with the score AND the supporting lists, so the UI can
-    show the breakdown — never a black box.
-    """
+    """Measure how many of the JOB'S skills the RESUME actually covers."""
     if skills is None:
         skills = load_skills()
 
     jd_skills = find_skills_in_text(jd_text, skills)
     resume_skills = find_skills_in_text(resume_text, skills)
 
-    matched = jd_skills & resume_skills      # set intersection (in both)
-    missing = jd_skills - resume_skills      # set difference (job has, resume lacks)
+    matched = jd_skills & resume_skills
+    missing = jd_skills - resume_skills
 
-    if jd_skills:
-        score = len(matched) / len(jd_skills)
-    else:
-        # Job description had no recognized skills — can't score coverage
-        # meaningfully. Report 0 now; we'll handle this edge in the blend step.
-        score = 0.0
+    score = len(matched) / len(jd_skills) if jd_skills else 0.0
 
     return {
-        "score": score,                          # 0.0 - 1.0
-        "matched_skills": sorted(matched),       # in resume AND job
-        "missing_skills": sorted(missing),       # the gaps to improve
-        "jd_skills": sorted(jd_skills),          # everything the job asked for
-        "jd_skill_count": len(jd_skills),        # to detect the "no skills" case
+        "score": score,
+        "matched_skills": sorted(matched),
+        "missing_skills": sorted(missing),
+        "jd_skills": sorted(jd_skills),
+        "jd_skill_count": len(jd_skills),
     }
 
-# ---------------------------------------------------------------------------
+
+# ===========================================================================
 # SIGNAL 2: Keyword overlap (TF-IDF + cosine similarity)
-# ---------------------------------------------------------------------------
+# ===========================================================================
 def keyword_overlap(resume_text: str, jd_text: str) -> dict:
-    """Measure shared *important* vocabulary between resume and JD.
-
-    How it works:
-      1. TfidfVectorizer turns both texts into vectors where each word is
-         weighted by TF-IDF (frequent-here AND rare-overall words score high;
-         common filler words score low). `stop_words="english"` drops words
-         like "the", "and", "of" automatically.
-      2. cosine_similarity measures the angle between the two vectors:
-         1.0 = identical emphasis, 0.0 = no shared important words.
-
-    This is a SUPPORTING signal (literal words only, no meaning), which is
-    why it gets the smallest weight in the blend. Returns a score 0.0-1.0.
-    """
-    # Guard against empty input (avoids a scikit-learn error on blank text).
+    """Measure shared *important* vocabulary between resume and JD."""
     if not resume_text.strip() or not jd_text.strip():
         return {"score": 0.0}
 
     vectorizer = TfidfVectorizer(stop_words="english", lowercase=True)
     matrix = vectorizer.fit_transform([resume_text, jd_text])
-
-    # matrix[0] = resume vector, matrix[1] = JD vector
     similarity = float(cosine_similarity(matrix[0], matrix[1])[0][0])
-
-    # Clamp into [0, 1] just to be safe against tiny float rounding.
     return {"score": max(0.0, min(1.0, similarity))}
 
-    # ---------------------------------------------------------------------------
-# SIGNAL 3: Semantic similarity (SWAPPABLE: Path B local / Path A OpenAI)
-# ---------------------------------------------------------------------------
-# This is the meaning-level match. ONE public function, semantic_similarity(),
-# routes to whichever backend config.SEMANTIC_BACKEND selects. Swapping
-# Path B <-> Path A is a one-line change in config.py — nothing else moves.
 
-# We cache the loaded model in a module-level variable so it loads only ONCE,
-# not on every call (loading is slow — several seconds). In Phase 4, Streamlit's
-# @st.cache_resource will do this caching at the app level too.
+# ===========================================================================
+# SIGNAL 3: Semantic similarity (SWAPPABLE: Path B local / Path A OpenAI)
+# ===========================================================================
+# Keep embedding inputs under the model's token limit (8191 tokens for
+# text-embedding-3-small ≈ ~30k chars). 8000 chars is a safe, generous cap.
+EMBED_MAX_CHARS = 8000
+
+
+def _cap(text: str) -> str:
+    text = (text or "").strip()
+    return text if len(text) <= EMBED_MAX_CHARS else text[:EMBED_MAX_CHARS]
+
+
+# --- Path B: local sentence-transformers model (loaded once) ---------------
 _local_model = None
 
 
@@ -157,8 +110,6 @@ def _get_local_model():
     """Load the sentence-transformers model once and reuse it (Path B)."""
     global _local_model
     if _local_model is None:
-        # Imported lazily (inside the function) so the app doesn't pay the
-        # cost of importing PyTorch unless Path B is actually used.
         from sentence_transformers import SentenceTransformer
         _local_model = SentenceTransformer(config.LOCAL_EMBED_MODEL)
     return _local_model
@@ -167,88 +118,109 @@ def _get_local_model():
 def _semantic_local(resume_text: str, jd_text: str) -> float:
     """PATH B: embed both texts with a LOCAL model and cosine-compare them."""
     model = _get_local_model()
-    # encode() turns each text into a meaning-vector (a list of ~384 numbers).
     embeddings = model.encode([resume_text, jd_text])
     return float(cosine_similarity([embeddings[0]], [embeddings[1]])[0][0])
 
 
-def _semantic_openai(resume_text: str, jd_text: str) -> float:
-    """PATH A: embed via the OpenAI API. Stubbed until we wire up the key."""
-    # We finish this in Phase 3/5, when the OpenAI key enters the app.
-    # For now it raises clearly if someone flips the switch early.
-    raise NotImplementedError("Path A (OpenAI embeddings) not wired up yet.")
+# --- Path A: OpenAI embeddings (now implemented) ---------------------------
+def _semantic_openai(resume_text: str, jd_text: str, byok_key: str = None) -> float:
+    """PATH A: embed both texts via the OpenAI API and cosine-compare them.
+
+    Reuses the SAME key loader as the LLM features (BYOK -> st.secrets -> .env),
+    so there's still exactly one place keys come from. Raises RuntimeError("no-key")
+    when no key is available; the caller turns that into a graceful skip.
+    """
+    from suggester import get_api_key   # lazy: only imported when Path A fires
+    from openai import OpenAI
+
+    key = get_api_key(byok_key)
+    if not key:
+        raise RuntimeError("no-key")
+
+    client = OpenAI(api_key=key)
+    # ONE request, TWO inputs -> two vectors back. Cheaper than two calls.
+    resp = client.embeddings.create(
+        model=config.OPENAI_EMBED_MODEL,
+        input=[_cap(resume_text), _cap(jd_text)],
+    )
+    vec_resume = resp.data[0].embedding
+    vec_jd = resp.data[1].embedding
+    return float(cosine_similarity([vec_resume], [vec_jd])[0][0])
 
 
-def semantic_similarity(resume_text: str, jd_text: str) -> dict:
-    """Meaning-level match between resume and JD. Returns a score 0.0-1.0.
+def semantic_similarity(resume_text: str, jd_text: str, byok_key: str = None) -> dict:
+    """Meaning-level match. Returns {"score", "available", "reason"}.
 
-    This is the ONLY semantic function the rest of the app calls. It routes
-    to the backend chosen in config.SEMANTIC_BACKEND:
-        "local"  -> Path B (sentence-transformers, runs on this machine)
-        "openai" -> Path A (OpenAI embeddings API)  [stub for now]
+    "available" is False when the signal couldn't be computed (Path A with no
+    key, an API hiccup, or — on Path B — a missing local model). The blend step
+    then DROPS it and re-weights the rest, so Analyze never crashes over it.
     """
     if not resume_text.strip() or not jd_text.strip():
-        return {"score": 0.0}
+        return {"score": 0.0, "available": False, "reason": "empty text"}
 
-    if config.SEMANTIC_BACKEND == "local":
-        sim = _semantic_local(resume_text, jd_text)
-    elif config.SEMANTIC_BACKEND == "openai":
-        sim = _semantic_openai(resume_text, jd_text)
-    else:
-        raise ValueError(f"Unknown SEMANTIC_BACKEND: {config.SEMANTIC_BACKEND}")
+    try:
+        if config.SEMANTIC_BACKEND == "local":
+            sim = _semantic_local(resume_text, jd_text)
+        elif config.SEMANTIC_BACKEND == "openai":
+            sim = _semantic_openai(resume_text, jd_text, byok_key=byok_key)
+        else:
+            raise ValueError(f"Unknown SEMANTIC_BACKEND: {config.SEMANTIC_BACKEND}")
+    except RuntimeError as exc:
+        if str(exc) == "no-key":
+            return {"score": 0.0, "available": False,
+                    "reason": "no OpenAI key — add one for the semantic signal"}
+        return {"score": 0.0, "available": False, "reason": "semantic unavailable"}
+    except Exception:
+        # Bad key, no network, model not installed, input too long, etc.
+        return {"score": 0.0, "available": False, "reason": "semantic unavailable"}
 
-    return {"score": max(0.0, min(1.0, sim))}
+    sim = max(0.0, min(1.0, sim))
+    return {"score": sim, "available": True, "reason": ""}
 
-# ---------------------------------------------------------------------------
-# BLEND: combine the three signals into one overall match score
-# ---------------------------------------------------------------------------
-def match_resume_to_jd(resume_text: str, jd_text: str, skills: list = None) -> dict:
-    """Run all three signals and blend them into one overall match score.
 
-    This is the SINGLE function the UI (Phase 4) calls. It returns everything
-    needed to render the result: the blended overall %, all three sub-scores,
-    and the matched/missing skill lists.
+# ===========================================================================
+# BLEND: combine whichever signals apply into one overall match score
+# ===========================================================================
+def match_resume_to_jd(resume_text: str, jd_text: str,
+                       skills: list = None, byok_key: str = None) -> dict:
+    """Run all three signals and blend the APPLICABLE ones into one score.
 
-    Blend weights come from config.py (skills 40 / semantic 40 / keyword 20).
-
-    Edge case handled: if the JD has NO recognized skills, the skill signal
-    would be a meaningless 0% that unfairly tanks the blend. So in that case
-    we DROP the skill signal and re-weight semantic + keyword to still sum to 1.
+    A signal can be "not applicable":
+      - skills:   the JD had no recognized skills
+      - semantic: no key / API failure (Path A) or model missing (Path B)
+    We blend only the signals that apply, re-normalizing their weights to sum
+    to 1.0, so a missing signal never unfairly tanks (or crashes) the score.
+    Keyword always applies, so there's always at least one signal.
     """
     if skills is None:
         skills = load_skills()
 
     cov = skill_coverage(resume_text, jd_text, skills)
     kw = keyword_overlap(resume_text, jd_text)
-    sem = semantic_similarity(resume_text, jd_text)
+    sem = semantic_similarity(resume_text, jd_text, byok_key=byok_key)
 
-    w_sk = config.WEIGHT_SKILLS
-    w_se = config.WEIGHT_SEMANTIC
-    w_kw = config.WEIGHT_KEYWORD
+    skills_applicable = cov["jd_skill_count"] > 0
+    semantic_applicable = sem["available"]
 
-    if cov["jd_skill_count"] == 0:
-        # No skills found in the JD — score on semantic + keyword only,
-        # re-normalized so the two remaining weights still sum to 1.0.
-        total = w_se + w_kw
-        overall = (sem["score"] * w_se + kw["score"] * w_kw) / total
-        skills_applicable = False
-    else:
-        overall = (
-            cov["score"] * w_sk
-            + sem["score"] * w_se
-            + kw["score"] * w_kw
-        )
-        skills_applicable = True
+    # (score, weight) for each signal that actually applies.
+    signals = [(kw["score"], config.WEIGHT_KEYWORD)]            # always on
+    if skills_applicable:
+        signals.append((cov["score"], config.WEIGHT_SKILLS))
+    if semantic_applicable:
+        signals.append((sem["score"], config.WEIGHT_SEMANTIC))
+
+    total_weight = sum(w for _, w in signals)
+    overall = sum(s * w for s, w in signals) / total_weight
 
     return {
-        "overall": max(0.0, min(1.0, overall)),   # blended 0.0-1.0
-        # --- the three sub-scores (always shown, for explainability) ---
+        "overall": max(0.0, min(1.0, overall)),
         "skill_score": cov["score"],
         "semantic_score": sem["score"],
         "keyword_score": kw["score"],
-        "skills_applicable": skills_applicable,    # False if JD had no skills
-        # --- supporting detail for the UI ---
+        "skills_applicable": skills_applicable,
+        "semantic_applicable": semantic_applicable,
+        "semantic_reason": sem["reason"],
         "matched_skills": cov["matched_skills"],
-        "missing_skills": cov["missing_skills"],   # the gap list
+        "missing_skills": cov["missing_skills"],
         "jd_skills": cov["jd_skills"],
     }

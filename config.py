@@ -28,7 +28,7 @@ assert abs(_total - 1.0) < 1e-9, f"Scoring weights must sum to 1.0 (got {_total}
 # "local" = Path B  -> sentence-transformers running on this machine
 # "openai" = Path A -> OpenAI embeddings API (deploy-safe fallback)
 # Changing THIS ONE LINE swaps the whole semantic backend.
-SEMANTIC_BACKEND = "local"   # "local" (Path B) or "openai" (Path A)
+SEMANTIC_BACKEND = "openai"  # "local" (Path B) or "openai" (Path A)
 
 # Path B: the local embedding model. Small (~80 MB) and fits in memory.
 LOCAL_EMBED_MODEL = "all-MiniLM-L6-v2"

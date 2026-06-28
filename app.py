@@ -221,7 +221,8 @@ if analyze:
             st.error(parsed.message)
         else:
             with st.spinner("Scoring the match..."):
-                match = match_resume_to_jd(parsed.text, jd_input, get_skills())
+                # was: match = match_resume_to_jd(parsed.text, jd_input, get_skills())
+                match = match_resume_to_jd(parsed.text, jd_input, get_skills(), byok_key=byok_key)
             st.session_state.resume_text = parsed.text
             st.session_state.jd_text = jd_input
             st.session_state.match = match
@@ -303,6 +304,9 @@ if st.session_state.analyzed and st.session_state.match:
                   help=f"weight {config.WEIGHT_SKILLS:.0%}")
         m2.metric("Semantic", f"{match['semantic_score'] * 100:.0f}%",
                   help=f"weight {config.WEIGHT_SEMANTIC:.0%}")
+        if not match["semantic_applicable"]:                                      # ← new
+            st.caption(f":material/info: Semantic signal skipped — {match['semantic_reason']}. "  # ← new
+                       "The overall score was blended from the other signals.")   # ← new
         m3.metric("Keyword (TF-IDF)", f"{match['keyword_score'] * 100:.0f}%",
                   help=f"weight {config.WEIGHT_KEYWORD:.0%}")
         st.markdown("**How the overall score is blended:**")
