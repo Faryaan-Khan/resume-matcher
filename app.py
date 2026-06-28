@@ -174,6 +174,10 @@ with st.sidebar:
         help="Used only for AI suggestions & the cover letter. "
              "Bring your own key — it is never stored.",
     )
+    st.caption(                                                          
+        ":material/info: Used only for this session and never stored. "  
+        "You can safely dismiss your browser's save-password prompt."    
+    )                                                             
     if has_api_key(byok_key):
         st.success("API key detected", icon=":material/check_circle:")
     else:
