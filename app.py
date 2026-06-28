@@ -123,13 +123,17 @@ def render_score(overall: float):
     )
 
 
-def render_skill_card(title: str, skills, kind: str):
+def render_skill_card(title: str, skills, kind: str, skills_applicable: bool = True):
     if kind == "matched":
         text_color, empty = "#4f6b57", "None of the job's skills were found in the resume."
         head_icon = msym("check_circle", 20, "#4f6b57")
     else:
-        text_color, empty = "#84565f", "No gaps — the resume covers every listed skill."
+        text_color = "#84565f"
         head_icon = msym("warning", 20, "#84565f")
+        if not skills_applicable:
+            empty = "No recognizable skills were detected in this job description."
+        else:
+            empty = "No gaps — the resume covers every listed skill."
 
     if skills:
         body = "".join(
@@ -248,7 +252,7 @@ if st.session_state.analyzed and st.session_state.match:
     with c1:
         render_skill_card("Matched skills", match["matched_skills"], "matched")
     with c2:
-        render_skill_card("Missing skills (gaps)", match["missing_skills"], "missing")
+        render_skill_card("Missing skills (gaps)", match["missing_skills"], "missing", skills_applicable=match["skills_applicable"])
 
     st.write("")
     tab_sugg, tab_cover, tab_raw = st.tabs(
