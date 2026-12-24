@@ -127,6 +127,38 @@ def friendly_error(exc: Exception) -> str:
     return f"Unexpected problem contacting OpenAI ({type(exc).__name__})."
 
 
+def check_key(key: str) -> tuple:
+    """Is this pasted key any good? Returns (status, message).
+
+    "ok"      -> OpenAI accepts it
+    "bad"     -> it can't work, so the AI features stay off
+    "unknown" -> we couldn't tell, for example because OpenAI is unreachable
+
+    Looking up a model is free, so checking never costs the visitor anything.
+    """
+    key = key.strip()
+    if key.startswith(("sk-ant-", "sk-or-")):
+        return "bad", "This key is from another provider. The app only works with OpenAI keys."
+    if not re.fullmatch(r"sk-[A-Za-z0-9_-]{20,}", key):
+        return "bad", ("This isn't an OpenAI key. They start with `sk-` and are much longer. "
+                       "Copy the whole key and paste it again.")
+    try:
+        client = make_client(key).with_options(timeout=10, max_retries=0)
+        client.models.retrieve(config.LLM_MODEL)
+    except openai.AuthenticationError as exc:
+        # A restricted key can work for the AI features but not for this lookup.
+        if "scope" not in str(exc).lower():
+            return "bad", ("OpenAI rejected this key. Check that you copied all of it and that "
+                           "it's still active.")
+    except openai.NotFoundError:
+        return "bad", f"This key works, but it can't use `{config.LLM_MODEL}`, the model this app needs."
+    except (openai.PermissionDeniedError, openai.RateLimitError):
+        pass  # a real key: OpenAI knows it, but limits what it may look up
+    except Exception:
+        return "unknown", "Couldn't check this key with OpenAI just now. You can still try it."
+    return "ok", ""
+
+
 def _call_llm(messages: list, byok_key: str = None) -> tuple:
     """Send a chat request to OpenAI. Returns (ok, text_or_error_message).
 

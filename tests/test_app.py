@@ -50,3 +50,16 @@ def test_ai_text_is_never_shown_as_markup(resume, job):
 def test_upload_limit_matches_the_parser():
     with open(".streamlit/config.toml", "rb") as f:
         assert tomllib.load(f)["server"]["maxUploadSize"] == parser.MAX_FILE_MB
+
+
+def test_a_wrong_key_shows_a_red_error_and_keeps_ai_off(resume, job):
+    app = AppTest.from_file("../app.py", default_timeout=30)
+    text = resume("resume_software_engineer.docx").text
+    app.session_state["analyzed"] = True
+    app.session_state["match"] = match_resume_to_jd(text, job("jd_backend_engineer.txt"))
+    app.run()
+    app.sidebar.text_input[0].set_value("ab").run()
+    assert not app.exception
+    assert "isn't an OpenAI key" in app.sidebar.error[0].value
+    assert not app.sidebar.success
+    assert all(b.disabled for b in app.button if b.label.startswith("Generate"))
