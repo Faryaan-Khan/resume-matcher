@@ -141,7 +141,7 @@ resume-matcher/
 
 ## Privacy
 
-The page loads nothing from other sites. Your resume is read in memory and the app doesn't store it. With a key, the text of your resume and the job description goes to OpenAI for the semantic score, suggestions and cover letter. Without a key, nothing goes to OpenAI. More in [SECURITY.md](SECURITY.md).
+The app's own page loads nothing from other sites, but Streamlit's hosting adds its own analytics around the live app. Your resume is read in memory and the app doesn't store it. With a key, the text of your resume and the job description goes to OpenAI for the semantic score, suggestions and cover letter. Without a key, nothing goes to OpenAI. More in [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
