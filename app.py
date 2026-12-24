@@ -18,7 +18,7 @@ import streamlit as st
 
 import config
 import styles
-from matcher import load_skills, match_resume_to_jd
+from matcher import NO_KEY, load_skills, match_resume_to_jd
 from parser import MAX_FILE_MB, extract_text
 from suggester import check_key, generate_cover_letter, generate_suggestions, has_api_key
 
@@ -64,12 +64,13 @@ PILL = (
 
 def msym(name: str, size: int = 20, color: str = "#3a4048") -> str:
     """Return inline HTML for a Material Symbols outline icon."""
-    return (f'<span class="app-icon" '
+    return (f'<span class="app-icon" aria-hidden="true" '
             f'style="font-size:{size}px;color:{color};">{name}</span>')
 
 
 def score_band(score: float):
     """Muted, on-palette colour + label word for the match band."""
+    score = round(score, 2)   # as shown, so "70%" is never called moderate
     if score >= 0.70:
         return "#4f6b57", "Strong match"     # muted green
     if score >= 0.40:
@@ -84,11 +85,11 @@ def render_header():
     st.markdown(
         f"""
         <div style="{GLASS_CARD} margin-bottom:1.3rem;">
-          <div style="display:flex;align-items:center;gap:11px;">
+          <div class="app-title" role="heading" aria-level="1">
             {msym("description", 30, "#3a4048")}
-            <span style="font-size:1.8rem;font-weight:700;color:#2f343d;">Resume</span>
+            <span>Resume</span>
             {msym("swap_horiz", 24, "#6b7280")}
-            <span style="font-size:1.8rem;font-weight:700;color:#2f343d;">Job Matcher</span>
+            <span>Job Matcher</span>
           </div>
           <div style="color:#5a606b;margin-top:0.35rem;font-size:1.02rem;">
             See how well your resume matches a job — explainable scores,
@@ -166,7 +167,7 @@ def render_suggestions(suggestions):
     image address could carry the resume to someone else's server.
     """
     items = "".join(f'<li style="margin-bottom:0.55rem;">{escape(s)}</li>' for s in suggestions)
-    st.html(f'<ul style="margin:0;padding-left:1.3rem;line-height:1.55;">{items}</ul>')
+    st.html(f'<ul style="overflow-wrap:anywhere;margin:0;padding-left:1.3rem;line-height:1.55;">{items}</ul>')
 
 
 # st.download_button saves the text from the last time the page ran, so an edit made
@@ -227,7 +228,7 @@ init_state()
 with st.sidebar:
     st.header(":material/settings: Settings")
     byok_key = st.text_input(
-        "OpenAI API key", type="password", placeholder="sk-...", max_chars=300,
+        "OpenAI API key", type="password", placeholder="sk-...",
         help="Used for the semantic score, AI suggestions and the cover letter. "
              "Bring your own key — it is never stored.",
     )
@@ -235,11 +236,13 @@ with st.sidebar:
         ":material/info: Used only for this session and never stored. "
         "You can safely dismiss your browser's save-password prompt."
     )
-    key_ready, key_hint = has_api_key(byok_key), "Add your OpenAI key in the sidebar to enable this."
-    if (byok_key or "").strip():
-        status, message = key_status(byok_key.strip())
+    byok_key = (byok_key or "").strip()[:300]
+    key_ready, key_hint = has_api_key(byok_key), (
+        "Add your OpenAI key in the settings to enable this. On a phone, open them with » at the top left.")
+    if byok_key:
+        status, message = key_status(byok_key)
         if status == "bad":
-            key_ready, key_hint = False, "The key in the sidebar doesn't work. Fix it to enable this."
+            key_ready, key_hint = False, "The OpenAI key in the settings doesn't work. Fix it to enable this."
             st.error(message, icon=":material/error:")
         elif status == "unknown":
             st.warning(message, icon=":material/warning:")
@@ -255,8 +258,7 @@ with st.sidebar:
         ":material/lock: **Privacy:** your resume is processed in memory and never "
         "stored. If you add a key, your resume + job description text are sent to OpenAI."
     )
-    path_label = "B (local)" if config.SEMANTIC_BACKEND == "local" else "A (OpenAI)"
-    st.caption(f"Semantic backend: Path {path_label} · LLM: `{config.LLM_MODEL}`")
+    st.caption(f"AI model: OpenAI `{config.LLM_MODEL}`")
 
 
 # ---------------------------------------------------------------------------
@@ -283,14 +285,17 @@ analyze = st.button("Analyze match", icon=":material/search:",
 # ---------------------------------------------------------------------------
 if analyze:
     # The old result goes first, so an error is never shown above a stale score.
-    st.session_state.update(analyzed=False, match=None, suggestions=None, cover_letter=None)
+    st.session_state.update(analyzed=False, match=None)
     # The browser enforces the length, but a script could skip the browser.
     jd_input = (jd_input or "")[:config.MAX_JD_CHARS]
+    if fingerprint(resume_file, jd_input) != st.session_state.inputs:
+        # Same resume and job: keep the AI's work, which the visitor paid for and may have edited.
+        st.session_state.update(suggestions=None, cover_letter=None)
     if resume_file is None:
         st.error("Please upload a resume (PDF or DOCX) first.")
     elif not jd_input.strip():
         st.error("Please paste a job description first.")
-    elif len(jd_input.split()) < 5:
+    elif len(jd_input.split()) < 5 and len(jd_input.strip()) < 40:   # Chinese has no spaces
         st.error("That job description is too short to compare. Please paste the full text of the job post.")
     else:
         with st.spinner("Reading your resume..."):
@@ -317,6 +322,9 @@ if st.session_state.analyzed and st.session_state.match:
     if fingerprint(resume_file, (jd_input or "")[:config.MAX_JD_CHARS]) != st.session_state.inputs:
         st.warning("You changed the resume or the job description. This result is for the earlier "
                    "ones. Click **Analyze match** to update it.", icon=":material/refresh:")
+    elif match["semantic_reason"] == NO_KEY and key_ready:
+        st.info("Your key can add the semantic score. Click **Analyze match** to include it.",
+                icon=":material/refresh:")
     render_score(match["overall"])
 
     c1, c2 = st.columns(2, gap="large")
@@ -355,8 +363,7 @@ if st.session_state.analyzed and st.session_state.match:
         st.caption("A tailored draft using only real details from your resume.")
         name = st.text_input(
             "Your name (optional, for the letter)", max_chars=config.MAX_NAME_CHARS,
-            placeholder="Type your name, then press Enter",
-            help="Press Enter after typing so the name is applied before you generate.",
+            placeholder="Type your name",
         )
         if st.button("Generate cover letter", icon=":material/mail:",
                      disabled=not key_ready):

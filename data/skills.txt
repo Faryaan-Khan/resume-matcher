@@ -26,12 +26,13 @@ Rust
 MATLAB
 HTML
 CSS
+Dart
 
 # --- Web & Backend Frameworks ---
 Flask
 FastAPI
 Django
-Node.js | NodeJS | Node JS
+Node.js | NodeJS | Node JS | Node
 Express | Express.js | ExpressJS
 React | React.js | ReactJS
 Angular | AngularJS
@@ -41,6 +42,15 @@ Spring Boot | SpringBoot
 REST API | RESTful API | RESTful
 GraphQL
 jQuery
+.NET | ASP.NET | Dot Net
+Laravel
+Ruby on Rails
+Hibernate
+Tailwind | Tailwind CSS
+Bootstrap
+Svelte
+Flutter
+React Native
 Next.js | NextJS
 
 # --- Databases ---
@@ -54,6 +64,9 @@ SQL Server | MSSQL
 Elasticsearch
 Cassandra
 DynamoDB
+Firebase
+Supabase
+Snowflake
 
 # --- Cloud, DevOps & Infrastructure ---
 AWS | Amazon Web Services
@@ -70,6 +83,11 @@ Microservices | Microservice
 Serverless
 Nginx
 Ansible
+Kafka
+RabbitMQ
+Prometheus
+Grafana
+Unix
 
 # --- Data Science & Machine Learning ---
 pandas
@@ -97,6 +115,9 @@ Big Data
 Data Engineering
 ETL
 SciPy
+Airflow
+LangChain
+Large Language Models | LLM
 
 # --- Tools & Version Control ---
 Git
@@ -109,6 +130,11 @@ Excel
 VS Code | Visual Studio Code
 Postman
 Slack
+PowerPoint
+AutoCAD
+SAP
+Selenium
+Unit Testing | Unit Test
 
 # --- Methodologies & Project Skills ---
 Agile
@@ -125,12 +151,12 @@ SEO | Search Engine Optimization | Search Engine Optimisation
 SEM | Search Engine Marketing
 Content Marketing
 Social Media
-Email Marketing
+Email Marketing | E-mail Marketing
 Digital Marketing
 Google Analytics
 Google Ads
 Meta Ads
-Copywriting
+Copywriting | Copy Writing
 Brand Management
 PPC | Pay Per Click
 Content Strategy
@@ -152,8 +178,8 @@ Canva
 # --- Business & Soft Skills ---
 Communication
 Leadership
-Teamwork
-Problem Solving
+Teamwork | Team Work | Team Player
+Problem Solving | Problem Solver
 Budgeting
 Financial Analysis
 Customer Service

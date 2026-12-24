@@ -167,7 +167,7 @@ def _call_llm(messages: list, byok_key: str = None) -> tuple:
     """
     key = get_api_key(byok_key)
     if not key:
-        return False, ("No OpenAI API key found. Paste your key in the sidebar, "
+        return False, ("No OpenAI API key found. Paste your key in the settings, "
                        "or add OPENAI_API_KEY to your .env file for local runs.")
 
     try:
@@ -190,7 +190,7 @@ def _call_llm(messages: list, byok_key: str = None) -> tuple:
 # ---------------------------------------------------------------------------
 # Keep inputs to a sane size (controls cost AND avoids context-length errors)
 # ---------------------------------------------------------------------------
-MAX_INPUT_CHARS = 6000   # plenty for a resume or JD; trims pathological inputs
+MAX_INPUT_CHARS = 20_000   # several pages: a real resume or job post is never cut
 
 
 def _trim(text: str, limit: int = MAX_INPUT_CHARS) -> str:
@@ -262,15 +262,17 @@ def generate_suggestions(resume_text, jd_text, missing_skills=None, byok_key=Non
 def _parse_bullets(text: str) -> list:
     """Turn the model's reply into a clean list of bullet strings.
 
-    Strips a leading marker from each line: '-', '*', '•', or '1.' / '2)'
+    When some lines have a marker, the others are small talk such as "Here are
+    some ideas:" and are dropped. Strips a leading marker from each line: '-', '*', '•', or '1.' / '2)'
     numbering, and bold or code marks, so the UI gets plain sentences.
     """
+    # Numbers and stars need a space after them: "3.5 years" and "**Bold**" have no marker.
+    marker = re.compile(r"^(?:[-\u2022]\s*|\*\s+|\d+[.)]\s+)")
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    marked = [line for line in lines if marker.match(line)]
     bullets = []
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        line = re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s*", "", line)
+    for line in marked or lines:
+        line = marker.sub("", line)
         line = line.replace("**", "").replace("`", "").strip()
         if line:
             bullets.append(line)
