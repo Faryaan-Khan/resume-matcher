@@ -9,10 +9,11 @@ The matching engine. Three independent signals blended into one score:
 """
 
 import re
-import config
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+
+import config
 
 
 # ===========================================================================
@@ -130,8 +131,9 @@ def _semantic_openai(resume_text: str, jd_text: str, byok_key: str = None) -> fl
     so there's still exactly one place keys come from. Raises RuntimeError("no-key")
     when no key is available; the caller turns that into a graceful skip.
     """
-    from suggester import get_api_key   # lazy: only imported when Path A fires
     from openai import OpenAI
+
+    from suggester import get_api_key  # lazy: only imported when Path A fires
 
     key = get_api_key(byok_key)
     if not key:
@@ -168,7 +170,7 @@ def semantic_similarity(resume_text: str, jd_text: str, byok_key: str = None) ->
     except RuntimeError as exc:
         if str(exc) == "no-key":
             return {"score": 0.0, "available": False,
-                    "reason": "no OpenAI key — add one for the semantic signal"}
+                    "reason": "no OpenAI key, add one in the sidebar to turn it on"}
         return {"score": 0.0, "available": False, "reason": "semantic unavailable"}
     except Exception:
         # Bad key, no network, model not installed, input too long, etc.
@@ -203,14 +205,16 @@ def match_resume_to_jd(resume_text: str, jd_text: str,
     semantic_applicable = sem["available"]
 
     # (score, weight) for each signal that actually applies.
-    signals = [(kw["score"], config.WEIGHT_KEYWORD)]            # always on
+    signals = {"keyword": (kw["score"], config.WEIGHT_KEYWORD)}     # always on
     if skills_applicable:
-        signals.append((cov["score"], config.WEIGHT_SKILLS))
+        signals["skills"] = (cov["score"], config.WEIGHT_SKILLS)
     if semantic_applicable:
-        signals.append((sem["score"], config.WEIGHT_SEMANTIC))
+        signals["semantic"] = (sem["score"], config.WEIGHT_SEMANTIC)
 
-    total_weight = sum(w for _, w in signals)
-    overall = sum(s * w for s, w in signals) / total_weight
+    # The weights actually used, re-scaled to sum to 1.0. The UI shows these.
+    total_weight = sum(w for _, w in signals.values())
+    weights = {name: w / total_weight for name, (_, w) in signals.items()}
+    overall = sum(s * weights[name] for name, (s, _) in signals.items())
 
     return {
         "overall": max(0.0, min(1.0, overall)),
@@ -220,6 +224,7 @@ def match_resume_to_jd(resume_text: str, jd_text: str,
         "skills_applicable": skills_applicable,
         "semantic_applicable": semantic_applicable,
         "semantic_reason": sem["reason"],
+        "weights": weights,
         "matched_skills": cov["matched_skills"],
         "missing_skills": cov["missing_skills"],
         "jd_skills": cov["jd_skills"],

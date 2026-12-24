@@ -102,7 +102,7 @@ NATIVE_GLASS_CSS = """
   padding: 4px;
   gap: 4px;
 }
-.stTabs [data-baseweb="tab"] { border-radius: 10px; color: #4a505b; }
+.stTabs [data-baseweb="tab"] { border-radius: 10px; color: #4a505b; padding: 0 14px; }
 .stTabs [aria-selected="true"] {
   background: linear-gradient(160deg, rgba(255,255,255,0.6), rgba(255,255,255,0.25));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);

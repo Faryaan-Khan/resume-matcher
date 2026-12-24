@@ -15,10 +15,9 @@ import streamlit as st
 
 import config
 import styles
-from parser import extract_text
 from matcher import load_skills, match_resume_to_jd
-from suggester import generate_suggestions, generate_cover_letter, has_api_key
-
+from parser import extract_text
+from suggester import generate_cover_letter, generate_suggestions, has_api_key
 
 st.set_page_config(page_title="Resume Matcher", page_icon=":material/description:", layout="wide")
 
@@ -175,13 +174,13 @@ with st.sidebar:
     st.header(":material/settings: Settings")
     byok_key = st.text_input(
         "OpenAI API key", type="password", placeholder="sk-...",
-        help="Used only for AI suggestions & the cover letter. "
+        help="Used for the semantic score, AI suggestions and the cover letter. "
              "Bring your own key — it is never stored.",
     )
-    st.caption(                                                          
-        ":material/info: Used only for this session and never stored. "  
-        "You can safely dismiss your browser's save-password prompt."    
-    )                                                             
+    st.caption(
+        ":material/info: Used only for this session and never stored. "
+        "You can safely dismiss your browser's save-password prompt."
+    )
     if has_api_key(byok_key):
         st.success("API key detected", icon=":material/check_circle:")
     else:
@@ -190,7 +189,7 @@ with st.sidebar:
     st.divider()
     st.caption(
         ":material/lock: **Privacy:** your resume is processed in memory and never "
-        "stored. For the AI features, your resume + job description text are sent to OpenAI."
+        "stored. If you add a key, your resume + job description text are sent to OpenAI."
     )
     path_label = "B (local)" if config.SEMANTIC_BACKEND == "local" else "A (OpenAI)"
     st.caption(f"Semantic backend: Path {path_label} · LLM: `{config.LLM_MODEL}`")
@@ -229,7 +228,6 @@ if analyze:
             st.error(parsed.message)
         else:
             with st.spinner("Scoring the match..."):
-                # was: match = match_resume_to_jd(parsed.text, jd_input, get_skills())
                 match = match_resume_to_jd(parsed.text, jd_input, get_skills(), byok_key=byok_key)
             st.session_state.resume_text = parsed.text
             st.session_state.jd_text = jd_input
@@ -252,7 +250,8 @@ if st.session_state.analyzed and st.session_state.match:
     with c1:
         render_skill_card("Matched skills", match["matched_skills"], "matched")
     with c2:
-        render_skill_card("Missing skills (gaps)", match["missing_skills"], "missing", skills_applicable=match["skills_applicable"])
+        render_skill_card("Missing skills (gaps)", match["missing_skills"], "missing",
+                          skills_applicable=match["skills_applicable"])
 
     st.write("")
     tab_sugg, tab_cover, tab_raw = st.tabs(
@@ -312,28 +311,33 @@ if st.session_state.analyzed and st.session_state.match:
     with tab_raw:
         st.caption("The three signals behind the overall score — nothing hidden.")
         m1, m2, m3 = st.columns(3)
-        m1.metric("Skill coverage", f"{match['skill_score'] * 100:.0f}%",
-                  help=f"weight {config.WEIGHT_SKILLS:.0%}")
-        m2.metric("Semantic", f"{match['semantic_score'] * 100:.0f}%",
-                  help=f"weight {config.WEIGHT_SEMANTIC:.0%}")
-        if not match["semantic_applicable"]:                                      # ← new
-            st.caption(f":material/info: Semantic signal skipped — {match['semantic_reason']}. "  # ← new
-                       "The overall score was blended from the other signals.")   # ← new
-        m3.metric("Keyword (TF-IDF)", f"{match['keyword_score'] * 100:.0f}%",
-                  help=f"weight {config.WEIGHT_KEYWORD:.0%}")
+        # A skipped signal shows "n/a", not 0%: it was left out of the score.
+        def show_signal(column, label, name, score):
+            weight = match["weights"].get(name)
+            if weight is None:
+                column.metric(label, "n/a", help="Skipped, so it doesn't count.")
+            else:
+                column.metric(label, f"{score * 100:.0f}%", help=f"weight {weight:.0%}")
+
+        show_signal(m1, "Skill coverage", "skills", match["skill_score"])
+        show_signal(m2, "Semantic", "semantic", match["semantic_score"])
+        show_signal(m3, "Keyword (TF-IDF)", "keyword", match["keyword_score"])
+
+        if not match["semantic_applicable"]:
+            st.caption(f":material/info: Semantic signal skipped: {match['semantic_reason']}.")
+        if not match["skills_applicable"]:
+            st.caption(":material/info: Skill signal skipped: no recognized skills "
+                       "were found in the job description.")
+
         st.markdown("**How the overall score is blended:**")
-        if match["skills_applicable"]:
-            st.markdown(
-                f"`{config.WEIGHT_SKILLS:.0%} skills "
-                f"+ {config.WEIGHT_SEMANTIC:.0%} semantic "
-                f"+ {config.WEIGHT_KEYWORD:.0%} keyword`"
-            )
-        else:
-            st.info(
-                "No recognized skills were found in the job description, so the "
-                "skill signal was dropped and the other two were re-weighted to "
-                "still sum to 100%."
-            )
+        blend = " + ".join(
+            f"{match['weights'][name]:.0%} {name}"
+            for name in ("skills", "semantic", "keyword") if name in match["weights"]
+        )
+        st.markdown(f"`{blend}`")
+        if len(match["weights"]) < 3:
+            st.caption("Skipped signals are left out and the remaining weights are "
+                       "re-scaled to add up to 100%.")
         with st.expander("Skills the job description asked for"):
             st.write(", ".join(match["jd_skills"]) or "(none detected)")
 
