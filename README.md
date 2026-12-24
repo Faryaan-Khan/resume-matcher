@@ -1,45 +1,101 @@
+<div align="center">
+
 # Resume / Job Matcher
 
-Upload a resume, paste a job description, and get a match score that you can actually explain — it breaks down into three separate signals instead of spitting out one mystery number.
+**Upload a resume, paste a job description, and get a match score you can actually explain.**
 
-Live demo: https://resume-matcher-g7ezuzpx3s5zr7kcvfvrrc.streamlit.app
+**[Open the live app →](https://resume-matcher-g7ezuzpx3s5zr7kcvfvrrc.streamlit.app)**
 
-Repo: https://github.com/Faryaan-Khan/resume-matcher
+[![Tests](https://github.com/Faryaan-Khan/resume-matcher/actions/workflows/ci.yml/badge.svg)](https://github.com/Faryaan-Khan/resume-matcher/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Faryaan-Khan/resume-matcher?sort=semver)](https://github.com/Faryaan-Khan/resume-matcher/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+<br>
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+![OpenAI API](https://img.shields.io/badge/OpenAI-API-412991)
+
+<img alt="A sample resume scored against a backend job: 74% overall, 12 matched skills and one gap" src="docs/screenshots/results.jpg" width="900">
+
+</div>
+
+> [!NOTE]
+> The live app sleeps when nobody has used it for a while. If you see "This app has gone to sleep", press the button and give it a moment.
+
+---
+
+## Why
+
+Most resume checkers give you one number and no reason for it. This one splits the score into three signals, shows all of them, and lists exactly which of the job's skills your resume doesn't mention.
+
+## Features
+
+| | |
+| --- | --- |
+| **Explainable score** | One percentage, with the three signals and the weights behind it. |
+| **Skills gap list** | Which skills the job asks for, which your resume covers and which are missing. |
+| **AI suggestions** | Specific improvements based on the gap list. Needs an OpenAI key. |
+| **Cover letter** | A draft written from your resume, which you can edit and download. Needs an OpenAI key. |
+| **Bring your own key** | Paste a key for the session. The app never stores it, and scoring works without one. |
+| **Handles bad files** | Scanned, corrupt and unsupported files get a clear message instead of a crash. |
 
 ## Demo
 
-
 https://github.com/user-attachments/assets/aa35fc22-a06d-4aa8-ad37-ce56d4896f14
 
+## Screenshots
 
-<img width="2846" height="1482" alt="image" src="https://github.com/user-attachments/assets/c9f20786-4a22-459b-aacf-4339a1edbcff" />
+| Start page | The three signals |
+| --- | --- |
+| ![Start page with the resume upload and job description box](docs/screenshots/home.jpg) | ![Raw analysis tab with each signal and the weights used](docs/screenshots/signals.jpg) |
+| **AI suggestions** | **Cover letter** |
+| <img alt="AI suggestions for closing the skills gap" src="https://github.com/user-attachments/assets/c9f20786-4a22-459b-aacf-4339a1edbcff"> | <img alt="Generated cover letter, ready to edit and download" src="https://github.com/user-attachments/assets/3f9c5523-e05a-4d7b-89ff-b04d90252e4e"> |
+| **A weak match** | **A scanned resume** |
+| ![A software resume scored against a marketing job](docs/screenshots/weak-match.jpg) | ![Clear message for a PDF with no readable text](docs/screenshots/scanned.jpg) |
 
-<img width="2204" height="1490" alt="image" src="https://github.com/user-attachments/assets/3f9c5523-e05a-4d7b-89ff-b04d90252e4e" />
+Every resume shown is a made-up sample from [`data/samples`](data/samples).
 
+## How the score works
 
+| Signal | Weight | What it measures |
+| --- | ---: | --- |
+| **Skill coverage** | 40% | How many of the skills the job asks for appear in your resume. It checks a [curated list](data/skills.txt) and matches whole words, so "Java" doesn't match inside "JavaScript". |
+| **Semantic similarity** | 40% | How close the two texts are in meaning, using embeddings. It can link "built ML models" with "machine learning experience". |
+| **Keyword overlap** | 20% | Important words both texts share, using TF-IDF. It only sees literal words, so it counts least. |
 
+If a signal can't be used, it is left out and the other weights are scaled up to 100%. Without an OpenAI key, for example, the score is 67% skills and 33% keywords. The app shows the weights it really used.
 
-## What it does
+**Worked example:** the sample software engineer resume against the sample backend job, without a key.
 
-You give it a resume (PDF or DOCX) and a job description. It pulls the text out of the resume, scores how well it matches the job, shows you which skills you're missing, and — if you add an OpenAI key — writes suggestions for fixing the gaps and drafts a cover letter.
+| Signal | Score | Weight used | Adds |
+| --- | ---: | ---: | ---: |
+| Skill coverage (12 of 13 skills) | 92.3% | 66.7% | 61.5 |
+| Keyword overlap | 37.9% | 33.3% | 12.6 |
+| **Overall** | | | **74%** |
 
-Scanned or image-only PDFs have no text to extract, so instead of crashing it tells you it couldn't read the file and to upload a text version.
+The score compares wording. It doesn't judge how good a candidate is, and it isn't how any employer's own system scores you.
 
-## The score
+## How it works
 
-The overall percentage is a blend of three things:
+```mermaid
+flowchart LR
+    A["Resume<br/>PDF or DOCX"] --> B["parser.py<br/>clean text"]
+    J["Job description"] --> C["matcher.py<br/>three signals"]
+    B --> C
+    C --> D["Score, matched skills<br/>and gaps"]
+    D --> E["suggester.py<br/>suggestions and cover letter"]
+    K["Your OpenAI key<br/>(optional)"] -.-> C
+    K -.-> E
+```
 
-- **Skill coverage** (40%) — of the skills the job asks for, how many show up in your resume. This is matched against a curated list of skills, using word boundaries so "Java" doesn't match inside "JavaScript" and "R" doesn't match every word with an r in it.
-- **Semantic similarity** (40%) — how close the two texts are in *meaning*, using embeddings and cosine similarity. This is the part that catches "built ML models" and "machine learning experience" as a match even though they share no words.
-- **Keyword overlap** (20%) — shared important words, via TF-IDF. It's the weakest signal because it only sees literal words, so it gets the smallest weight and mostly acts as backup.
+The semantic signal has two interchangeable backends, chosen by one line in [`config.py`](config.py):
 
-All three sub-scores are shown in the app, so the final number is never a black box. The weights live in `config.py` if you want to change them.
+- **OpenAI embeddings** (the default), which keep the install small enough for free hosting.
+- **A local `sentence-transformers` model**, which needs no key for scoring but pulls in PyTorch. Install it with `pip install sentence-transformers`.
 
-One edge case worth mentioning: if the job description has no recognizable skills, or you haven't supplied a key for the semantic signal, that signal gets dropped and the remaining weights are rescaled to still add up to 100. A missing signal won't crash the score or drag it to zero.
+## Getting started
 
-## Running it locally
-
-You need Python 3.11+ and an OpenAI key.
+You need Python 3.11 or later.
 
 ```bash
 git clone https://github.com/Faryaan-Khan/resume-matcher.git
@@ -53,36 +109,43 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-For the AI features, make a file called `.env` in the project root with:
+To avoid pasting a key each time, copy `.env.example` to `.env` and put your OpenAI key in it. Git ignores `.env`.
 
-```
-OPENAI_API_KEY=sk-your-key-here
-```
+### Tests
 
-Locally the app reads that automatically, so you can leave the key box in the sidebar empty. The deployed version has no `.env` — there, each visitor pastes their own key (it's used for that session and never stored). Keep `.env` out of git; it's already in `.gitignore`, and an OpenAI key is real money if it leaks.
-
-## How it's put together
-
-```
-app.py        Streamlit UI
-parser.py     pulls text out of PDF/DOCX, handles unreadable files
-matcher.py    the three signals, the blend, and the gap list
-suggester.py  the OpenAI calls for suggestions and the cover letter
-config.py     weights, model names, the local/API backend switch
-styles.py     the CSS for the glass look
-data/         the skills list and some sample resumes + JDs
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+pytest
 ```
 
-The semantic signal can run two ways, switched by one line in `config.py`. The deployed app uses OpenAI embeddings, which keep the install small enough for Streamlit's free 1 GB tier. Locally you can switch it to a `sentence-transformers` model that runs on your machine — good for understanding how embeddings work, but it pulls in PyTorch and is too heavy to deploy on the free tier. Writing the function so either backend slots in was the whole point; swapping is a one-line change.
+The tests use the sample files, never call OpenAI and need no key.
 
-The OpenAI key handling is all in one place in `suggester.py` — one function loads the key, one function makes the call, and every failure (bad key, no internet, rate limit) gets turned into a plain message instead of a traceback.
+## Project structure
 
-## Stack
+```
+resume-matcher/
+├── app.py              # the Streamlit page
+├── parser.py           # text from PDF and DOCX, and unreadable files
+├── matcher.py          # the three signals, the blend and the gap list
+├── suggester.py        # suggestions and cover letter through OpenAI
+├── config.py           # weights, model names and the semantic backend
+├── styles.py           # the glass look
+├── data/
+│   ├── skills.txt      # the skills it recognises
+│   └── samples/        # made-up resumes and job descriptions
+├── docs/screenshots/
+└── tests/
+```
 
-Python, Streamlit, pdfplumber, python-docx, scikit-learn, and the OpenAI API (`gpt-4o-mini` for the text features, `text-embedding-3-small` for semantic similarity). Deployed on Streamlit Community Cloud.
+## Privacy
 
-## Notes
+Your resume is read in memory and the app doesn't store it. With a key, the text of your resume and the job description goes to OpenAI for the semantic score, suggestions and cover letter. Without a key, nothing goes to OpenAI. More in [SECURITY.md](SECURITY.md).
 
-The public app is free and runs on bring-your-own-key, so there's no cost to host and nothing to monetize yet. If I ever take it further, real usage-based charging would need accounts and a backend, which is basically a separate project.
+## Contributing
 
-Built by Faryaan Khan Boodhoo as a portfolio project — start to finish, from a deployed placeholder to a working app that holds up to bad inputs.
+Bug reports and missing skills are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Changes are listed in the [changelog](CHANGELOG.md).
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Faryaan Khan.
