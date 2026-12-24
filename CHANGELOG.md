@@ -5,6 +5,31 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-25
+
+### Added
+
+- 26 more skills, including .NET, Laravel, Tailwind, Flutter, Kafka, Firebase, PowerPoint and SAP.
+- A hint to analyze again when a key is added after the score, so the semantic signal is included.
+
+### Changed
+
+- Tidier on phones: the title stays on one line, and the page no longer shows through the buttons at the top.
+- Plainer wording in the settings, and no letter counter on top of the key.
+
+### Fixed
+
+- The AI saw only the first 6,000 characters of a resume or job post, so longer ones lost their ending. It
+  now reads 20,000.
+- Skills written next to Chinese, Japanese or Korean text were missed, and a Chinese job post without spaces
+  was refused as too short.
+- Analyzing the same resume and job again deleted the AI suggestions and an edited cover letter.
+- A score shown as 70% could be labelled "Moderate match".
+- AI suggestions starting with a number such as "3.5 years" lost the "3.", and an opening line such as "Here are
+  some ideas" was listed as a suggestion.
+- "Sem 1", "slack off" and "spring into action" counted as skills.
+- Screen readers read out the names of the icons.
+
 ## [1.2.0] - 2026-12-25
 
 ### Fixed
@@ -67,6 +92,7 @@ First tagged release. The app itself was built and deployed in June 2026.
 - The privacy note now says that adding a key also sends text to OpenAI for the semantic score.
 - The result tabs no longer run into each other.
 
+[1.3.0]: https://github.com/Faryaan-Khan/resume-matcher/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Faryaan-Khan/resume-matcher/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Faryaan-Khan/resume-matcher/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Faryaan-Khan/resume-matcher/releases/tag/v1.0.0

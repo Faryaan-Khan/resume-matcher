@@ -43,13 +43,16 @@ AMBIGUOUS = {
     "Go": r"[&-]|\s+(?:to|beyond|above|the|live|out|ahead|further)\b",
     "R": r"\s*[&/]\s*D\b|[-'\u2019]",
     "Excel": r"\s+(?:at|as|within|in\s+(?:a|an|the|your|this|our))\b",
-    "Express": r"\s+(?:interest|your|ideas|yourself|delivery|shipping|written|consent)\b",
-    "Spring": r"\s+(?:\d{4}|semester|term|break|intake|internship|season|of)\b",
+    "Express": (r"\s+(?:interest|your|ideas|yourself|delivery|shipping|checkout|service|lane|written"
+                r"|consent)\b"),
+    "Spring": r"\s+(?:\d{4}|semester|term|break|intake|internship|season|of|into)\b",
     "React": r"\s+(?:to|quickly|well|calmly|fast)\b",
     "Swift": r"\s+(?:response|action|resolution|delivery|and)\b",
     "Oracle": r"(?!)",
     "Rust": r"(?:-|\s+(?:proof|removal|prevention))",
-    "Slack": r"(?!)",
+    "Slack": r"\s+off\b",
+    "SEM": r"\s*\d",
+    "Node": r"\s+(?:pools?|groups?|failures?|clusters?|names?)\b",
     "Spark": r"\s+(?:joy|ideas|interest|creativity|conversations?)\b",
 }
 
@@ -67,7 +70,8 @@ def _skill_pattern(skill: str) -> re.Pattern:
             word, bad = re.escape(name), AMBIGUOUS[name]
             forms = word if len(name) <= 2 else f"{word}|{word.upper()}"
             options.append(rf"(?-i:(?<!&)(?:{forms}))(?!\w|{bad})")
-            options.append(rf"(?:^|(?<=[,;/|(:\u2022]))[ \t]*{word}(?=[ \t]*(?:$|[,;/|)]))")
+            options.append(rf"(?:^[ \t]*(?:[-*\u2013][ \t]*)?|(?<=[,;/|(:\u2022])[ \t]*)"
+                           rf"{word}(?=[ \t]*(?:$|[,;/|)]))")
         else:
             # A space or hyphen in the name also matches a line break, and the
             # other way round: "problem-solving", "machine\nlearning".
@@ -77,9 +81,15 @@ def _skill_pattern(skill: str) -> re.Pattern:
     return re.compile(rf"(?<!\w)(?:{'|'.join(options)})", re.IGNORECASE | re.MULTILINE)
 
 
+# Chinese, Japanese and Korean are written without spaces, also around English
+# words, as in "\u7cbe\u901aPython\u548cDocker". A space makes those words stand alone.
+_CJK = "\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af"
+_CJK_EDGE = re.compile(f"(?<=[{_CJK}])(?=[A-Za-z0-9])|(?<=[A-Za-z0-9+#])(?=[{_CJK}])")
+
+
 def find_skills_in_text(text: str, skills: list) -> set:
     """Return the set of skills (canonical names) that appear in `text`."""
-    text = _MIDDLE_INITIAL.sub(r"\1", text or "")
+    text = _MIDDLE_INITIAL.sub(r"\1", _CJK_EDGE.sub(" ", text or ""))
     return {skill.split("|")[0].strip() for skill in skills if _skill_pattern(skill).search(text)}
 
 
@@ -129,14 +139,14 @@ def keyword_overlap(resume_text: str, jd_text: str) -> dict:
 # ===========================================================================
 # SIGNAL 3: Semantic similarity (SWAPPABLE: Path B local / Path A OpenAI)
 # ===========================================================================
-# Keep embedding inputs under the model's token limit (8191 tokens for
-# text-embedding-3-small ≈ ~30k chars). 8000 chars is a safe, generous cap.
-EMBED_MAX_CHARS = 8000
+# Keep embedding inputs under the model's limit of 8191 tokens. Counting bytes
+# rather than letters keeps this safe for Chinese too, which uses more of both.
+EMBED_MAX_BYTES = 20_000
 
 
 def _cap(text: str) -> str:
     text = (text or "").strip()
-    return text if len(text) <= EMBED_MAX_CHARS else text[:EMBED_MAX_CHARS]
+    return text.encode("utf-8", "ignore")[:EMBED_MAX_BYTES].decode("utf-8", "ignore")
 
 
 # --- Path B: local sentence-transformers model (loaded once) ---------------
@@ -157,6 +167,9 @@ def _semantic_local(resume_text: str, jd_text: str) -> float:
     model = _get_local_model()
     embeddings = model.encode([resume_text, jd_text])
     return float(cosine_similarity([embeddings[0]], [embeddings[1]])[0][0])
+
+
+NO_KEY = "no OpenAI key. Add one in the settings, then analyze again"
 
 
 # --- Path A: OpenAI embeddings (now implemented) ---------------------------
@@ -204,7 +217,7 @@ def semantic_similarity(resume_text: str, jd_text: str, byok_key: str = None) ->
     except RuntimeError as exc:
         if str(exc) == "no-key":
             return {"score": 0.0, "available": False,
-                    "reason": "no OpenAI key. Add one in the sidebar, then analyze again"}
+                    "reason": NO_KEY}
         return {"score": 0.0, "available": False, "reason": "semantic unavailable"}
     except Exception as exc:
         # Bad key, no network, model not installed, input too long, etc.

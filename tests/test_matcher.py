@@ -69,6 +69,7 @@ def test_job_without_known_skills_falls_back_to_keywords(resume):
     "Salary Rs 50,000. Go to our site to express interest",
     "Spring 2027 intake. React quickly, with a swift response",
     "Contact: Alex R. Tan",
+    "Spring into action, don't slack off. Slack off elsewhere. Express checkout for Sem 1 students",
 ])
 def test_everyday_words_are_not_skills(text):
     assert find_skills_in_text(text, load_skills()) == set()
@@ -76,11 +77,14 @@ def test_everyday_words_are_not_skills(text):
 
 @pytest.mark.parametrize("text, expected", [
     ("Python & R, Go, MS Excel", {"Python", "R", "Go", "Excel"}),
-    ("word, excel, powerpoint", {"Excel"}),
+    ("word, excel, powerpoint", {"Excel", "PowerPoint"}),
     ("machine\nlearning and problem-solving", {"Machine Learning", "Problem Solving"}),
     ("NodeJS, ReactJS, Postgres, K8s, GCP", {"Node.js", "React", "PostgreSQL", "Kubernetes", "Google Cloud"}),
     ("C++17, HTML5, CSS3, Golang", {"C++", "HTML", "CSS", "Go"}),
     ("natural language processing", {"NLP"}),
+    ("\u7cbe\u901aPython\u548cDocker\uff0c\u719f\u6089C++\u7f16\u7a0b", {"Python", "Docker", "C++"}),
+    ("- rust\n- go\n* spark", {"Rust", "Go", "Spark"}),
+    ("ASP.NET, Node, team player", {".NET", "Node.js", "Teamwork"}),
 ])
 def test_other_spellings_count(text, expected):
     assert find_skills_in_text(text, load_skills()) == expected
@@ -92,7 +96,8 @@ def test_texts_without_real_words_do_not_crash():
 
 def test_a_huge_hostile_text_is_scored_quickly():
     start = time.monotonic()
-    for text in ("R. " * 7000, "excel, " * 3000, " " * 20_000, "machine " * 2500, "&" * 20_000):
+    for text in ("R. " * 7000, "\n" * 20_000, "- " * 10_000, "machine-" * 2500,
+                 "excel, " * 3000, " " * 20_000, "machine " * 2500, "&" * 20_000):
         match_resume_to_jd(text * 3, text)
     assert time.monotonic() - start < 10
 
@@ -100,3 +105,8 @@ def test_a_huge_hostile_text_is_scored_quickly():
 def test_a_rejected_key_is_explained():
     result = match_resume_to_jd("resume text", "job text", byok_key="not a key")
     assert "rejected" in result["semantic_reason"]
+
+
+def test_long_texts_reach_the_semantic_model_within_its_limit():
+    assert matcher._cap("word " * 3000) == ("word " * 3000).strip()
+    assert len(matcher._cap("\u6c49" * 20_000).encode()) <= matcher.EMBED_MAX_BYTES

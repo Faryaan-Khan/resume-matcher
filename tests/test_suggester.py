@@ -115,3 +115,17 @@ def test_random_text_is_refused_without_asking_openai(monkeypatch, key):
 def test_key_check_follows_what_openai_says(monkeypatch, status, text, expected):
     openai_answers(monkeypatch, status, text)
     assert check_key(REAL_LOOKING)[0] == expected
+
+
+def test_intro_lines_are_dropped_and_numbers_kept():
+    reply = "Here are some ideas:\n- 3.5 years of SQL is worth a line\n- **Lead** with results"
+    assert suggester._parse_bullets(reply) == ["3.5 years of SQL is worth a line", "Lead with results"]
+    assert suggester._parse_bullets("3.5 years is good") == ["3.5 years is good"]
+
+
+def test_a_long_resume_is_not_cut_short(monkeypatch):
+    prompts = []
+    monkeypatch.setattr(suggester, "_call_llm",
+                        lambda messages, **k: (prompts.append(messages[-1]["content"]), (True, "- ok"))[1])
+    generate_suggestions("line of a resume " * 700 + "LAST LINE", "job")
+    assert "LAST LINE" in prompts[0]

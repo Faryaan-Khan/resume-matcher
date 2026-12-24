@@ -2,6 +2,7 @@
 
 import tomllib
 
+from conftest import SAMPLES
 from streamlit.testing.v1 import AppTest
 
 import parser
@@ -63,3 +64,28 @@ def test_a_wrong_key_shows_a_red_error_and_keeps_ai_off(resume, job):
     assert "isn't an OpenAI key" in app.sidebar.error[0].value
     assert not app.sidebar.success
     assert all(b.disabled for b in app.button if b.label.startswith("Generate"))
+
+
+def test_analyzing_the_same_inputs_again_keeps_the_ai_work(job):
+    app = AppTest.from_file("../app.py", default_timeout=30).run()
+    data = (SAMPLES / "resume_software_engineer.docx").read_bytes()
+    app.file_uploader[0].set_value(("resume.docx", data, "application/octet-stream"))
+    app.text_area[0].set_value(job("jd_backend_engineer.txt"))
+    app.button[0].click().run()
+    assert "74%" in "".join(m.value for m in app.markdown)
+    app.session_state["suggestions"] = ["Keep me"]
+    app.button[0].click().run()
+    assert app.session_state["suggestions"] == ["Keep me"]
+    app.text_area[0].set_value(job("jd_marketing_manager.txt"))
+    app.button[0].click().run()
+    assert app.session_state["suggestions"] is None
+
+
+def test_a_score_shown_as_70_is_a_strong_match():
+    app = AppTest.from_file("../app.py", default_timeout=30)
+    app.session_state["analyzed"] = True
+    match = match_resume_to_jd("python developer text", "python developer text")
+    app.session_state["match"] = match | {"overall": 0.696}
+    app.run()
+    card = next(m.value for m in app.markdown if "Overall match" in m.value)
+    assert "70%" in card and "Strong match" in card

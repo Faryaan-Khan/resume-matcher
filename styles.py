@@ -39,6 +39,20 @@ PAGE_CSS = """
   background-attachment: fixed;
 }
 [data-testid="stHeader"] { background: transparent; }
+.app-title {
+  display: flex; align-items: center; gap: 11px; white-space: nowrap;
+  font-size: 1.8rem; font-weight: 700; color: #2f343d;
+}
+@media (max-width: 640px) {
+  .app-title { font-size: clamp(1.1rem, 5.6vw, 1.5rem); gap: 7px; }
+  /* the buttons at the top stay in place, so the page must not show through them */
+  [data-testid="stHeader"] {
+    background: rgba(204,208,215,0.8); backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  [data-testid="stMainBlockContainer"] { padding-top: 4.5rem; }
+  [data-testid="stHorizontalBlock"] { gap: 1rem; }
+}
 </style>
 """
 
