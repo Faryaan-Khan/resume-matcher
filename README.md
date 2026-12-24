@@ -39,6 +39,17 @@ Most resume checkers give you one number and no reason for it. This one splits t
 | **Bring your own key** | Paste a key for the session. The app never stores it, and scoring works without one. |
 | **Handles bad files** | Scanned, corrupt, locked and hostile files get a clear message instead of a crash. |
 
+## AI features
+
+The suggestions, the cover letter and the semantic score need a key, and it has to be an **OpenAI** key. Keys from other providers, such as Anthropic or Google, don't work. You pay OpenAI for what you use.
+
+| Used for | Model |
+| --- | --- |
+| Suggestions and cover letter | [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna) |
+| Semantic score | `text-embedding-3-small` |
+
+These are fixed for everyone who uses the app. If you run your own copy, you can change them in [`config.py`](config.py). Everything else works without a key.
+
 ## Demo
 
 https://github.com/user-attachments/assets/aa35fc22-a06d-4aa8-ad37-ce56d4896f14
