@@ -12,9 +12,8 @@ Design notes:
   explicitly and returns a friendly message instead of crashing.
 """
 
-from dataclasses import dataclass
-import io
 import re
+from dataclasses import dataclass
 
 import pdfplumber
 from docx import Document

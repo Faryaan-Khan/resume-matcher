@@ -19,13 +19,13 @@ Design notes (the three things that keep this maintainable):
   always checks results the same way.
 """
 
-from dataclasses import dataclass, field
 import os
 import re
+from dataclasses import dataclass, field
 
-import openai                 # the package -> gives us the exception classes
-from openai import OpenAI     # the client object we actually call
+import openai  # the package -> gives us the exception classes
 from dotenv import load_dotenv
+from openai import OpenAI  # the client object we actually call
 
 import config
 
