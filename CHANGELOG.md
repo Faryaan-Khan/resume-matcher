@@ -5,6 +5,36 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- Uploads are read in a separate process with a time and memory limit, so a hostile PDF or DOCX can't
+  freeze or crash the app. Zip bombs, endless PDFs and files that aren't what they claim are refused.
+- AI answers are shown as plain text. Hidden instructions in a job post could otherwise have made the page
+  load an outside image or show a disguised link.
+- The resume and job description are marked as untrusted data in every AI request.
+- Libraries updated, which closes the known security holes in Pillow. A weekly check looks for new ones.
+- Uploads are limited to 10 MB and job descriptions to 20,000 characters.
+- Visitors no longer see code or file paths if something goes wrong.
+- The page loads nothing from other sites. The icon font used to come from Google.
+
+### Changed
+
+- AI features use `gpt-6-luna`, because OpenAI shuts `gpt-4o-mini` down on 14 January 2027.
+- OpenAI requests give up after 45 seconds instead of 10 minutes.
+- Other names for a skill now count, such as Postgres, K8s, NodeJS and "problem-solving".
+
+### Fixed
+
+- DOCX text in tables, text boxes, headers and content controls was ignored.
+- Words in small PDF print could run together, which hid skills.
+- Everyday words counted as skills, such as "excel at", "go to", "R&D" and "Spring 2027".
+- Text made only of very common words crashed the page.
+- The downloaded cover letter left out edits.
+- An old score stayed on the page under an error, or after the resume or job description changed.
+- A rejected OpenAI key is now explained instead of "semantic unavailable".
+
 ## [1.0.0] - 2026-12-24
 
 First tagged release. The app itself was built and deployed in June 2026.
@@ -26,4 +56,5 @@ First tagged release. The app itself was built and deployed in June 2026.
 - The privacy note now says that adding a key also sends text to OpenAI for the semantic score.
 - The result tabs no longer run into each other.
 
+[Unreleased]: https://github.com/Faryaan-Khan/resume-matcher/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/Faryaan-Khan/resume-matcher/releases/tag/v1.0.0

@@ -9,6 +9,7 @@ The matching engine. Three independent signals blended into one score:
 """
 
 import re
+from functools import lru_cache
 
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -20,7 +21,7 @@ import config
 # Loading the curated skills dictionary
 # ===========================================================================
 def load_skills(path: str = None) -> list:
-    """Read data/skills.txt into a list of skill strings."""
+    """Read data/skills.txt into a list of skill lines ("Name | other name | ...")."""
     path = path or config.SKILLS_FILE
     skills = []
     with open(path, "r", encoding="utf-8") as f:
@@ -35,20 +36,51 @@ def load_skills(path: str = None) -> list:
 # ===========================================================================
 # Finding which skills appear in a piece of text
 # ===========================================================================
+# These skills are also ordinary English words, so "we excel at" must not count
+# as Excel. They need their capital letter, or to stand alone in a list such as
+# "word, excel". The value is what may NOT follow: "Spring 2027" is a date.
+AMBIGUOUS = {
+    "Go": r"[&-]|\s+(?:to|beyond|above|the|live|out|ahead|further)\b",
+    "R": r"\s*[&/]\s*D\b|[-'\u2019]",
+    "Excel": r"\s+(?:at|as|within|in\s+(?:a|an|the|your|this|our))\b",
+    "Express": r"\s+(?:interest|your|ideas|yourself|delivery|shipping|written|consent)\b",
+    "Spring": r"\s+(?:\d{4}|semester|term|break|intake|internship|season|of)\b",
+    "React": r"\s+(?:to|quickly|well|calmly|fast)\b",
+    "Swift": r"\s+(?:response|action|resolution|delivery|and)\b",
+    "Oracle": r"(?!)",
+    "Rust": r"(?:-|\s+(?:proof|removal|prevention))",
+    "Slack": r"(?!)",
+    "Spark": r"\s+(?:joy|ideas|interest|creativity|conversations?)\b",
+}
+
+# "Alex R. Tan" is a name, not the language R.
+_MIDDLE_INITIAL = re.compile(r"\b([A-Z][a-z]*\.?[ \t]+)R\.(?=[ \t]*[A-Z])")
+
+
+@lru_cache(maxsize=2048)
 def _skill_pattern(skill: str) -> re.Pattern:
-    r"""Build a regex that finds `skill` as a whole token inside text."""
-    escaped = re.escape(skill.lower())
-    return re.compile(r"(?<!\w)" + escaped + r"s?(?!\w)")
+    r"""Build a regex that finds a skill, or one of its other names, as a whole token."""
+    names = [name.strip() for name in skill.split("|") if name.strip()]
+    options = []
+    for name in names:
+        if name in AMBIGUOUS:
+            word, bad = re.escape(name), AMBIGUOUS[name]
+            forms = word if len(name) <= 2 else f"{word}|{word.upper()}"
+            options.append(rf"(?-i:(?<!&)(?:{forms}))(?!\w|{bad})")
+            options.append(rf"(?:^|(?<=[,;/|(:\u2022]))[ \t]*{word}(?=[ \t]*(?:$|[,;/|)]))")
+        else:
+            # A space or hyphen in the name also matches a line break, and the
+            # other way round: "problem-solving", "machine\nlearning".
+            body = r"[\s\-\u2010\u2011]+".join(re.escape(w) for w in re.split(r"[\s\-]+", name))
+            # "C++17" and "HTML5" are the skill plus a version.
+            options.append(rf"{body}(?:s|\d{{1,2}})?(?!\w)")
+    return re.compile(rf"(?<!\w)(?:{'|'.join(options)})", re.IGNORECASE | re.MULTILINE)
 
 
 def find_skills_in_text(text: str, skills: list) -> set:
     """Return the set of skills (canonical names) that appear in `text`."""
-    text_lower = (text or "").lower()
-    found = set()
-    for skill in skills:
-        if _skill_pattern(skill).search(text_lower):
-            found.add(skill)
-    return found
+    text = _MIDDLE_INITIAL.sub(r"\1", text or "")
+    return {skill.split("|")[0].strip() for skill in skills if _skill_pattern(skill).search(text)}
 
 
 # ===========================================================================
@@ -85,7 +117,11 @@ def keyword_overlap(resume_text: str, jd_text: str) -> dict:
         return {"score": 0.0}
 
     vectorizer = TfidfVectorizer(stop_words="english", lowercase=True)
-    matrix = vectorizer.fit_transform([resume_text, jd_text])
+    try:
+        matrix = vectorizer.fit_transform([resume_text, jd_text])
+    except ValueError:
+        # Neither text has a single word that counts, for example "to be or not".
+        return {"score": 0.0}
     similarity = float(cosine_similarity(matrix[0], matrix[1])[0][0])
     return {"score": max(0.0, min(1.0, similarity))}
 
@@ -131,15 +167,13 @@ def _semantic_openai(resume_text: str, jd_text: str, byok_key: str = None) -> fl
     so there's still exactly one place keys come from. Raises RuntimeError("no-key")
     when no key is available; the caller turns that into a graceful skip.
     """
-    from openai import OpenAI
-
-    from suggester import get_api_key  # lazy: only imported when Path A fires
+    from suggester import get_api_key, make_client  # lazy: only imported when Path A fires
 
     key = get_api_key(byok_key)
     if not key:
         raise RuntimeError("no-key")
 
-    client = OpenAI(api_key=key)
+    client = make_client(key)
     # ONE request, TWO inputs -> two vectors back. Cheaper than two calls.
     resp = client.embeddings.create(
         model=config.OPENAI_EMBED_MODEL,
@@ -170,11 +204,15 @@ def semantic_similarity(resume_text: str, jd_text: str, byok_key: str = None) ->
     except RuntimeError as exc:
         if str(exc) == "no-key":
             return {"score": 0.0, "available": False,
-                    "reason": "no OpenAI key, add one in the sidebar to turn it on"}
+                    "reason": "no OpenAI key. Add one in the sidebar, then analyze again"}
         return {"score": 0.0, "available": False, "reason": "semantic unavailable"}
-    except Exception:
+    except Exception as exc:
         # Bad key, no network, model not installed, input too long, etc.
-        return {"score": 0.0, "available": False, "reason": "semantic unavailable"}
+        reason = "semantic unavailable"
+        if config.SEMANTIC_BACKEND == "openai":
+            from suggester import friendly_error
+            reason = friendly_error(exc).rstrip(".")
+        return {"score": 0.0, "available": False, "reason": reason}
 
     sim = max(0.0, min(1.0, sim))
     return {"score": sim, "available": True, "reason": ""}

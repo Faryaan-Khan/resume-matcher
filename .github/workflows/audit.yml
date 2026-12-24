@@ -1,0 +1,35 @@
+# Checks every library, once a week, for known security holes.
+name: Security audit
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+  push:
+    branches: [master]
+    paths: [requirements.txt, .github/workflows/audit.yml]
+  pull_request:
+    paths: [requirements.txt, .github/workflows/audit.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # CVE-2026-137940 has no fixed Pillow yet. It is in ImageMath, which this
+      # app never uses. Remove the exception when a fix is out.
+      - name: Audit
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940

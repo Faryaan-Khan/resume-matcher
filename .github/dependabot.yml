@@ -9,6 +9,10 @@ updates:
     groups:
       python-libraries:
         patterns: ["*"]
+    ignore:
+      # 1.10 needs Python 3.12. Remove this once Python 3.11 is dropped.
+      - dependency-name: scikit-learn
+        versions: [">=1.10"]
 
   - package-ecosystem: github-actions
     directory: /

@@ -12,3 +12,13 @@ secondaryBackgroundColor = "#cdd1d8"  # sidebar / inputs fallback
 textColor = "#2f343d"                 # dark slate body text
 borderColor = "#cfd3da"
 baseRadius = "large"
+
+[server]
+maxUploadSize = 10                    # MB. Keep in step with MAX_FILE_MB in parser.py
+
+[client]
+showErrorDetails = "none"             # visitors never see code or file paths
+toolbarMode = "viewer"
+
+[browser]
+gatherUsageStats = false

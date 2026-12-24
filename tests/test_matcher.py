@@ -1,3 +1,5 @@
+import time
+
 import pytest
 
 import matcher
@@ -14,7 +16,7 @@ def test_skills_match_whole_words_only():
 
 
 def test_skill_list_has_no_duplicates():
-    skills = [s.lower() for s in load_skills()]
+    skills = [name.strip().lower() for line in load_skills() for name in line.split("|")]
     assert skills
     assert len(skills) == len(set(skills))
 
@@ -60,3 +62,41 @@ def test_job_without_known_skills_falls_back_to_keywords(resume):
     result = match_resume_to_jd(resume(SWE).text, "We need a friendly person to water plants.")
     assert not result["skills_applicable"]
     assert result["weights"] == {"keyword": 1.0}
+
+
+@pytest.mark.parametrize("text", [
+    "We excel at R&D and have a go-to-market plan",
+    "Salary Rs 50,000. Go to our site to express interest",
+    "Spring 2027 intake. React quickly, with a swift response",
+    "Contact: Alex R. Tan",
+])
+def test_everyday_words_are_not_skills(text):
+    assert find_skills_in_text(text, load_skills()) == set()
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Python & R, Go, MS Excel", {"Python", "R", "Go", "Excel"}),
+    ("word, excel, powerpoint", {"Excel"}),
+    ("machine\nlearning and problem-solving", {"Machine Learning", "Problem Solving"}),
+    ("NodeJS, ReactJS, Postgres, K8s, GCP", {"Node.js", "React", "PostgreSQL", "Kubernetes", "Google Cloud"}),
+    ("C++17, HTML5, CSS3, Golang", {"C++", "HTML", "CSS", "Go"}),
+    ("natural language processing", {"NLP"}),
+])
+def test_other_spellings_count(text, expected):
+    assert find_skills_in_text(text, load_skills()) == expected
+
+
+def test_texts_without_real_words_do_not_crash():
+    assert match_resume_to_jd("to be or not to be", "the and of it")["overall"] == 0
+
+
+def test_a_huge_hostile_text_is_scored_quickly():
+    start = time.monotonic()
+    for text in ("R. " * 7000, "excel, " * 3000, " " * 20_000, "machine " * 2500, "&" * 20_000):
+        match_resume_to_jd(text * 3, text)
+    assert time.monotonic() - start < 10
+
+
+def test_a_rejected_key_is_explained():
+    result = match_resume_to_jd("resume text", "job text", byok_key="not a key")
+    assert "rejected" in result["semantic_reason"]

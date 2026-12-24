@@ -37,7 +37,7 @@ Most resume checkers give you one number and no reason for it. This one splits t
 | **AI suggestions** | Specific improvements based on the gap list. Needs an OpenAI key. |
 | **Cover letter** | A draft written from your resume, which you can edit and download. Needs an OpenAI key. |
 | **Bring your own key** | Paste a key for the session. The app never stores it, and scoring works without one. |
-| **Handles bad files** | Scanned, corrupt and unsupported files get a clear message instead of a crash. |
+| **Handles bad files** | Scanned, corrupt, locked and hostile files get a clear message instead of a crash. |
 
 ## Demo
 
@@ -59,7 +59,7 @@ Every resume shown is a made-up sample from [`data/samples`](data/samples).
 
 | Signal | Weight | What it measures |
 | --- | ---: | --- |
-| **Skill coverage** | 40% | How many of the skills the job asks for appear in your resume. It checks a [curated list](data/skills.txt) and matches whole words, so "Java" doesn't match inside "JavaScript". |
+| **Skill coverage** | 40% | How many of the skills the job asks for appear in your resume. It checks a [curated list](data/skills.txt) and matches whole words, so "Java" doesn't match inside "JavaScript". Other names count too, such as "Postgres" for PostgreSQL. |
 | **Semantic similarity** | 40% | How close the two texts are in meaning, using embeddings. It can link "built ML models" with "machine learning experience". |
 | **Keyword overlap** | 20% | Important words both texts share, using TF-IDF. It only sees literal words, so it counts least. |
 
@@ -126,7 +126,8 @@ The tests use the sample files, never call OpenAI and need no key.
 ```
 resume-matcher/
 ├── app.py              # the Streamlit page
-├── parser.py           # text from PDF and DOCX, and unreadable files
+├── parser.py           # checks an upload and returns its text
+├── parse_worker.py     # reads the file in a separate, limited process
 ├── matcher.py          # the three signals, the blend and the gap list
 ├── suggester.py        # suggestions and cover letter through OpenAI
 ├── config.py           # weights, model names and the semantic backend
@@ -140,7 +141,7 @@ resume-matcher/
 
 ## Privacy
 
-Your resume is read in memory and the app doesn't store it. With a key, the text of your resume and the job description goes to OpenAI for the semantic score, suggestions and cover letter. Without a key, nothing goes to OpenAI. More in [SECURITY.md](SECURITY.md).
+The page loads nothing from other sites. Your resume is read in memory and the app doesn't store it. With a key, the text of your resume and the job description goes to OpenAI for the semantic score, suggestions and cover letter. Without a key, nothing goes to OpenAI. More in [SECURITY.md](SECURITY.md).
 
 ## Contributing
 

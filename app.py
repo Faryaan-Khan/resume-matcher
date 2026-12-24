@@ -11,12 +11,15 @@ session_state). The visual difference is split in two:
     glass look from styles.NATIVE_GLASS_CSS, which is the removable/fragile part.
 """
 
+import hashlib
+from html import escape
+
 import streamlit as st
 
 import config
 import styles
 from matcher import load_skills, match_resume_to_jd
-from parser import extract_text
+from parser import MAX_FILE_MB, extract_text
 from suggester import generate_cover_letter, generate_suggestions, has_api_key
 
 st.set_page_config(page_title="Resume Matcher", page_icon=":material/description:", layout="wide")
@@ -61,7 +64,7 @@ PILL = (
 
 def msym(name: str, size: int = 20, color: str = "#3a4048") -> str:
     """Return inline HTML for a Material Symbols outline icon."""
-    return (f'<span class="material-symbols-outlined" '
+    return (f'<span class="app-icon" '
             f'style="font-size:{size}px;color:{color};">{name}</span>')
 
 
@@ -136,7 +139,7 @@ def render_skill_card(title: str, skills, kind: str, skills_applicable: bool = T
 
     if skills:
         body = "".join(
-            f'<span style="{PILL}color:{text_color};">{s}</span>' for s in skills
+            f'<span style="{PILL}color:{text_color};">{escape(s)}</span>' for s in skills
         )
     else:
         body = f'<div style="color:#6b7280;font-size:0.9rem;">{empty}</div>'
@@ -155,10 +158,52 @@ def render_skill_card(title: str, skills, kind: str, skills_applicable: bool = T
     )
 
 
+def render_suggestions(suggestions):
+    """Show the AI's text as plain text.
+
+    Never pass it to st.markdown: a job post can carry hidden instructions for
+    the AI, and markdown would turn its answer into real links and images. An
+    image address could carry the resume to someone else's server.
+    """
+    items = "".join(f'<li style="margin-bottom:0.55rem;">{escape(s)}</li>' for s in suggestions)
+    st.html(f'<ul style="margin:0;padding-left:1.3rem;line-height:1.55;">{items}</ul>')
+
+
+# st.download_button saves the text from the last time the page ran, so an edit made
+# just before pressing it would be missing from the file. This button runs in the
+# browser instead, and saves what is in the box at that moment.
+@st.cache_resource
+def letter_button():
+    return st.components.v2.component(
+        "letter_download",
+        html='<button type="button"><span class="app-icon" aria-hidden="true">download</span>'
+             'Download as .txt</button>',
+        css=styles.DOWNLOAD_CSS,
+        js="""
+        export default function({ parentElement, data }) {
+          parentElement.querySelector("button").onclick = () => {
+            const box = document.querySelector(".st-key-letter_text textarea");
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(
+              new Blob([box ? box.value : data], { type: "text/plain;charset=utf-8" }));
+            link.download = "cover_letter.txt";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+          };
+        }
+        """,
+    )
+
+
+def fingerprint(file, jd: str) -> str:
+    """Identifies one pair of inputs, to notice when they change after scoring."""
+    return hashlib.sha256(f"{getattr(file, 'file_id', '')}\n{jd}".encode("utf-8", "replace")).hexdigest()
+
+
 def init_state():
     defaults = {
         "analyzed": False, "resume_text": "", "jd_text": "",
-        "match": None, "suggestions": None, "cover_letter": None,
+        "match": None, "suggestions": None, "cover_letter": None, "inputs": "",
     }
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
@@ -173,7 +218,7 @@ init_state()
 with st.sidebar:
     st.header(":material/settings: Settings")
     byok_key = st.text_input(
-        "OpenAI API key", type="password", placeholder="sk-...",
+        "OpenAI API key", type="password", placeholder="sk-...", max_chars=300,
         help="Used for the semantic score, AI suggestions and the cover letter. "
              "Bring your own key — it is never stored.",
     )
@@ -182,7 +227,7 @@ with st.sidebar:
         "You can safely dismiss your browser's save-password prompt."
     )
     if has_api_key(byok_key):
-        st.success("API key detected", icon=":material/check_circle:")
+        st.success("API key added", icon=":material/check_circle:")
     else:
         st.caption("No key yet — AI features are off until you add one.")
 
@@ -202,25 +247,32 @@ render_header()
 
 col_left, col_right = st.columns(2, gap="large")
 with col_left:
-    resume_file = st.file_uploader("Your resume (PDF or DOCX)", type=["pdf", "docx"])
+    resume_file = st.file_uploader(
+        f"Your resume (PDF or DOCX, up to {MAX_FILE_MB} MB)", type=["pdf", "docx"])
 with col_right:
     jd_input = st.text_area(
         "Job description (paste the text)", height=210,
-        placeholder="Paste the full job posting here...",
+        placeholder="Paste the full job posting here...", max_chars=config.MAX_JD_CHARS,
     )
 
 analyze = st.button("Analyze match", icon=":material/search:",
-                    type="primary", use_container_width=True)
+                    type="primary", width="stretch")
 
 
 # ---------------------------------------------------------------------------
 # Run analysis
 # ---------------------------------------------------------------------------
 if analyze:
+    # The old result goes first, so an error is never shown above a stale score.
+    st.session_state.update(analyzed=False, match=None, suggestions=None, cover_letter=None)
+    # The browser enforces the length, but a script could skip the browser.
+    jd_input = (jd_input or "")[:config.MAX_JD_CHARS]
     if resume_file is None:
         st.error("Please upload a resume (PDF or DOCX) first.")
     elif not jd_input.strip():
         st.error("Please paste a job description first.")
+    elif len(jd_input.split()) < 5:
+        st.error("That job description is too short to compare. Please paste the full text of the job post.")
     else:
         with st.spinner("Reading your resume..."):
             parsed = extract_text(resume_file, resume_file.name)
@@ -233,8 +285,7 @@ if analyze:
             st.session_state.jd_text = jd_input
             st.session_state.match = match
             st.session_state.analyzed = True
-            st.session_state.suggestions = None
-            st.session_state.cover_letter = None
+            st.session_state.inputs = fingerprint(resume_file, jd_input)
 
 
 # ---------------------------------------------------------------------------
@@ -244,6 +295,9 @@ if st.session_state.analyzed and st.session_state.match:
     match = st.session_state.match
 
     st.write("")
+    if fingerprint(resume_file, (jd_input or "")[:config.MAX_JD_CHARS]) != st.session_state.inputs:
+        st.warning("You changed the resume or the job description. This result is for the earlier "
+                   "ones. Click **Analyze match** to update it.", icon=":material/refresh:")
     render_score(match["overall"])
 
     c1, c2 = st.columns(2, gap="large")
@@ -277,14 +331,13 @@ if st.session_state.analyzed and st.session_state.match:
         if not key_ready:
             st.info("Add your OpenAI key in the sidebar to enable this.")
         if st.session_state.suggestions:
-            for bullet in st.session_state.suggestions:
-                st.markdown(f"- {bullet}")
+            render_suggestions(st.session_state.suggestions)
 
     with tab_cover:
         st.caption("A tailored draft using only real details from your resume.")
         key_ready = has_api_key(byok_key)
         name = st.text_input(
-            "Your name (optional, for the letter)",
+            "Your name (optional, for the letter)", max_chars=config.MAX_NAME_CHARS,
             placeholder="Type your name, then press Enter",
             help="Press Enter after typing so the name is applied before you generate.",
         )
@@ -297,16 +350,14 @@ if st.session_state.analyzed and st.session_state.match:
                 )
             if res.ok:
                 st.session_state.cover_letter = res.cover_letter
+                st.session_state.letter_text = res.cover_letter
             else:
                 st.error(res.message)
         if not key_ready:
             st.info("Add your OpenAI key in the sidebar to enable this.")
         if st.session_state.cover_letter:
-            st.text_area("Cover letter (editable)",
-                         st.session_state.cover_letter, height=420)
-            st.download_button("Download as .txt", st.session_state.cover_letter,
-                               file_name="cover_letter.txt", mime="text/plain",
-                               icon=":material/download:")
+            letter = st.text_area("Cover letter (editable)", key="letter_text", height=420)
+            letter_button()(data=letter, key="letter_download")
 
     with tab_raw:
         st.caption("The three signals behind the overall score — nothing hidden.")
@@ -324,7 +375,7 @@ if st.session_state.analyzed and st.session_state.match:
         show_signal(m3, "Keyword (TF-IDF)", "keyword", match["keyword_score"])
 
         if not match["semantic_applicable"]:
-            st.caption(f":material/info: Semantic signal skipped: {match['semantic_reason']}.")
+            st.caption(f":material/info: Semantic signal skipped: {match['semantic_reason'].rstrip('.')}.")
         if not match["skills_applicable"]:
             st.caption(":material/info: Skill signal skipped: no recognized skills "
                        "were found in the job description.")

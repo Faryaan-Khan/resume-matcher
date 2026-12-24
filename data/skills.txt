@@ -1,17 +1,19 @@
 # skills.txt — curated skills dictionary for the Resume / Job Matcher
 # -------------------------------------------------------------------
 # One skill per line. Lines starting with "#" are comments (ignored).
-# Blank lines are ignored. Matching is case-insensitive.
+# Blank lines are ignored. Matching is case-insensitive, except for skills that
+# are also everyday words (Go, Excel...): see AMBIGUOUS in matcher.py.
+# Other names for the same skill go after it, split by "|".
 # Edit freely: add skills relevant to the roles you care about.
 
 # --- Programming Languages ---
 Python
 Java
-JavaScript
+JavaScript | JS
 TypeScript
-C++
-C#
-Go
+C++ | CPP
+C# | CSharp
+Go | Golang
 Ruby
 PHP
 Swift
@@ -29,42 +31,42 @@ CSS
 Flask
 FastAPI
 Django
-Node.js
-Express
-React
-Angular
-Vue
+Node.js | NodeJS | Node JS
+Express | Express.js | ExpressJS
+React | React.js | ReactJS
+Angular | AngularJS
+Vue | VueJS
 Spring
-Spring Boot
-REST API
+Spring Boot | SpringBoot
+REST API | RESTful API | RESTful
 GraphQL
 jQuery
-Next.js
+Next.js | NextJS
 
 # --- Databases ---
-PostgreSQL
+PostgreSQL | Postgres
 MySQL
-MongoDB
+MongoDB | Mongo
 Redis
 SQLite
 Oracle
-SQL Server
+SQL Server | MSSQL
 Elasticsearch
 Cassandra
 DynamoDB
 
 # --- Cloud, DevOps & Infrastructure ---
-AWS
+AWS | Amazon Web Services
 Azure
-Google Cloud
+Google Cloud | GCP
 Docker
-Kubernetes
-CI/CD
+Kubernetes | K8s
+CI/CD | CI / CD | CI CD | Continuous Integration
 Terraform
 Jenkins
 GitHub Actions
 Linux
-Microservices
+Microservices | Microservice
 Serverless
 Nginx
 Ansible
@@ -72,23 +74,22 @@ Ansible
 # --- Data Science & Machine Learning ---
 pandas
 NumPy
-scikit-learn
+scikit-learn | sklearn
 TensorFlow
 PyTorch
 Keras
 Machine Learning
 Deep Learning
 Data Analysis
-Data Visualization
+Data Visualization | Data Visualisation | DataViz
 Statistics
-A/B Testing
-NLP
-Natural Language Processing
+A/B Testing | A/B Test
+NLP | Natural Language Processing
 Computer Vision
 Spark
 Hadoop
 Tableau
-Power BI
+Power BI | PowerBI
 matplotlib
 seaborn
 Jupyter
@@ -105,7 +106,7 @@ Bitbucket
 Jira
 Confluence
 Excel
-VS Code
+VS Code | Visual Studio Code
 Postman
 Slack
 
@@ -120,8 +121,8 @@ Waterfall
 Product Management
 
 # --- Marketing ---
-SEO
-SEM
+SEO | Search Engine Optimization | Search Engine Optimisation
+SEM | Search Engine Marketing
 Content Marketing
 Social Media
 Email Marketing
@@ -131,10 +132,10 @@ Google Ads
 Meta Ads
 Copywriting
 Brand Management
-PPC
+PPC | Pay Per Click
 Content Strategy
 Market Research
-CRM
+CRM | Customer Relationship Management
 HubSpot
 Mailchimp
 Salesforce
@@ -144,8 +145,8 @@ Graphic Design
 Photoshop
 Illustrator
 Figma
-UX Design
-UI Design
+UX Design | UX | User Experience
+UI Design | UI | User Interface
 Canva
 
 # --- Business & Soft Skills ---

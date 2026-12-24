@@ -6,6 +6,8 @@ scattered through the code) means you can tune behavior — weights, which
 model, which backend — by editing ONE file.
 """
 
+from pathlib import Path
+
 # ---------------------------------------------------------------------------
 # SCORING WEIGHTS
 # ---------------------------------------------------------------------------
@@ -37,13 +39,22 @@ LOCAL_EMBED_MODEL = "all-MiniLM-L6-v2"
 OPENAI_EMBED_MODEL = "text-embedding-3-small"
 
 # ---------------------------------------------------------------------------
-# LLM MODEL (used later in Phase 3 for suggestions + cover letter)
+# LLM MODEL (suggestions + cover letter)
 # ---------------------------------------------------------------------------
-# Per the plan: a current, cheap model — NOT legacy GPT-4o.
-# One constant so it's trivial to change everywhere.
-LLM_MODEL = "gpt-4o-mini"
+# A current, cheap model. OpenAI retires models: check
+# https://developers.openai.com/api/docs/deprecations when this stops working.
+# (gpt-4o-mini, used before, shuts down on 14 January 2027.)
+LLM_MODEL = "gpt-6-luna"
+
+# ---------------------------------------------------------------------------
+# LIMITS
+# ---------------------------------------------------------------------------
+MAX_JD_CHARS = 20_000         # the longest job description we accept
+MAX_NAME_CHARS = 80           # the name on the cover letter
+MAX_REPLY_TOKENS = 1_500      # caps what one AI reply can cost
+OPENAI_TIMEOUT_SECONDS = 45   # OpenAI's own default is 10 minutes
 
 # ---------------------------------------------------------------------------
 # FILE PATHS
 # ---------------------------------------------------------------------------
-SKILLS_FILE = "data/skills.txt"   # curated skills dictionary
+SKILLS_FILE = Path(__file__).resolve().parent / "data" / "skills.txt"   # curated skills dictionary
