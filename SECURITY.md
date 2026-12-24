@@ -13,6 +13,14 @@ If you run your own copy, keep your key in `.env` or `.streamlit/secrets.toml`. 
 ever leaks, revoke it in your OpenAI account straight away. If you put a key in the secrets of a public
 deployment, every visitor spends it.
 
+## How the app protects itself
+
+- Uploads are untrusted. They are read in a separate process with a time and memory limit, without access
+  to any API key in the environment, and at most two at a time.
+- AI answers are untrusted too, because a job post can carry hidden instructions. They are shown as plain
+  text, so they can't add links, images or scripts to the page.
+- Every library is checked weekly for known security holes.
+
 ## Supported versions
 
 Only the latest release and the `master` branch receive fixes.

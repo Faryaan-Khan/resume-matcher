@@ -28,7 +28,10 @@ The tests never call OpenAI and don't need a key.
 ## Where things go
 
 - **A skill the app misses:** add it to [`data/skills.txt`](data/skills.txt), one per line, under the
-  heading that fits. Matching ignores upper and lower case.
+  heading that fits. Put other names for the same skill after it, split by `|`. If the skill is also an
+  everyday word, add it to `AMBIGUOUS` in [`matcher.py`](matcher.py) as well.
+- **Reading files:** only in [`parse_worker.py`](parse_worker.py), never in the app's own process.
+- **AI text:** show it as plain text, never through `st.markdown`.
 - **Weights and model names:** only in [`config.py`](config.py).
 - **OpenAI text calls:** only through `_call_llm` in [`suggester.py`](suggester.py), so that every
   failure becomes a plain message.

@@ -24,9 +24,9 @@ Inject both with st.markdown(..., unsafe_allow_html=True).
 # ---------------------------------------------------------------------------
 PAGE_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0');
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined';
+/* This font ships with Streamlit, so the page asks no other site for anything. */
+.app-icon {
+  font-family: 'Material Symbols Rounded';
   font-weight: normal;
   font-style: normal;
   line-height: 1;
@@ -96,13 +96,13 @@ NATIVE_GLASS_CSS = """
 }
 
 /* tabs */
-.stTabs [data-baseweb="tab-list"] {
+.stTabs [role="tablist"] {
   background: rgba(255,255,255,0.25);
   border-radius: 14px;
   padding: 4px;
   gap: 4px;
 }
-.stTabs [data-baseweb="tab"] { border-radius: 10px; color: #4a505b; padding: 0 14px; }
+.stTabs [role="tab"] { border-radius: 10px; color: #4a505b; padding: 0 14px; }
 .stTabs [aria-selected="true"] {
   background: linear-gradient(160deg, rgba(255,255,255,0.6), rgba(255,255,255,0.25));
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
@@ -118,3 +118,20 @@ NATIVE_GLASS_CSS = """
 </style>
 """
 # ===========================  END FRAGILE BLOCK  ===========================
+
+# The cover letter's download button, drawn by app.py to match the buttons above.
+DOWNLOAD_CSS = """
+button {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px; font-size: 1rem; font-weight: 600; font-family: inherit;
+  color: #3a4048; cursor: pointer;
+  background: linear-gradient(160deg, rgba(255,255,255,0.6), rgba(255,255,255,0.22));
+  border: 1px solid rgba(255,255,255,0.85); border-radius: 999px;
+  box-shadow: 5px 5px 13px rgba(164,169,178,0.45), -3px -3px 9px rgba(255,255,255,0.85),
+              inset 0 1px 1px rgba(255,255,255,0.9);
+}
+button:hover { border-color: #fff; }
+button:active { transform: scale(0.98); }
+button:focus-visible { outline: 2px solid #6b7280; outline-offset: 2px; }
+.app-icon { font: 400 20px/1 "Material Symbols Rounded"; }
+"""
