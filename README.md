@@ -41,7 +41,7 @@ Most resume checkers give you one number and no reason for it. This one splits t
 
 ## AI features
 
-The suggestions, the cover letter and the semantic score need a key, and it has to be an **OpenAI** key. Keys from other providers, such as Anthropic or Google, don't work. You pay OpenAI for what you use.
+The suggestions, the cover letter and the semantic score need a key, and it has to be an **OpenAI** key. Keys from other providers, such as Anthropic or Google, don't work. The app checks the key as soon as you enter it, and tells you if it's wrong. The check is free, and you pay OpenAI only for what you use.
 
 | Used for | Model |
 | --- | --- |
@@ -63,6 +63,8 @@ https://github.com/user-attachments/assets/aa35fc22-a06d-4aa8-ad37-ce56d4896f14
 | <img alt="AI suggestions for closing the skills gap" src="https://github.com/user-attachments/assets/c9f20786-4a22-459b-aacf-4339a1edbcff"> | <img alt="Generated cover letter, ready to edit and download" src="https://github.com/user-attachments/assets/3f9c5523-e05a-4d7b-89ff-b04d90252e4e"> |
 | **A weak match** | **A scanned resume** |
 | ![A software resume scored against a marketing job](docs/screenshots/weak-match.jpg) | ![Clear message for a PDF with no readable text](docs/screenshots/scanned.jpg) |
+| **A wrong key** | |
+| ![A red error under the key box, with the AI features still off](docs/screenshots/wrong-key.jpg) | |
 
 Every resume shown is a made-up sample from [`data/samples`](data/samples).
 

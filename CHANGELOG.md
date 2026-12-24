@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-25
+
+### Fixed
+
+- A pasted key is now checked with OpenAI straight away, for free. A wrong key shows a red error and keeps
+  the AI buttons off. Before, anything typed in the box counted as a key.
+
 ## [1.1.0] - 2026-12-25
 
 ### Security
@@ -60,5 +67,6 @@ First tagged release. The app itself was built and deployed in June 2026.
 - The privacy note now says that adding a key also sends text to OpenAI for the semantic score.
 - The result tabs no longer run into each other.
 
+[1.2.0]: https://github.com/Faryaan-Khan/resume-matcher/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Faryaan-Khan/resume-matcher/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Faryaan-Khan/resume-matcher/releases/tag/v1.0.0

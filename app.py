@@ -20,7 +20,7 @@ import config
 import styles
 from matcher import load_skills, match_resume_to_jd
 from parser import MAX_FILE_MB, extract_text
-from suggester import generate_cover_letter, generate_suggestions, has_api_key
+from suggester import check_key, generate_cover_letter, generate_suggestions, has_api_key
 
 st.set_page_config(page_title="Resume Matcher", page_icon=":material/description:", layout="wide")
 
@@ -200,6 +200,15 @@ def fingerprint(file, jd: str) -> str:
     return hashlib.sha256(f"{getattr(file, 'file_id', '')}\n{jd}".encode("utf-8", "replace")).hexdigest()
 
 
+def key_status(key: str) -> tuple:
+    """Check a pasted key once, and remember the answer for this visitor only."""
+    digest = hashlib.sha256(key.encode("utf-8", "replace")).hexdigest()
+    if st.session_state.get("key_check", ("",))[0] != digest:
+        with st.spinner("Checking the key with OpenAI..."):
+            st.session_state["key_check"] = (digest, check_key(key))
+    return st.session_state["key_check"][1]
+
+
 def init_state():
     defaults = {
         "analyzed": False, "resume_text": "", "jd_text": "",
@@ -226,7 +235,17 @@ with st.sidebar:
         ":material/info: Used only for this session and never stored. "
         "You can safely dismiss your browser's save-password prompt."
     )
-    if has_api_key(byok_key):
+    key_ready, key_hint = has_api_key(byok_key), "Add your OpenAI key in the sidebar to enable this."
+    if (byok_key or "").strip():
+        status, message = key_status(byok_key.strip())
+        if status == "bad":
+            key_ready, key_hint = False, "The key in the sidebar doesn't work. Fix it to enable this."
+            st.error(message, icon=":material/error:")
+        elif status == "unknown":
+            st.warning(message, icon=":material/warning:")
+        else:
+            st.success("API key works", icon=":material/check_circle:")
+    elif key_ready:
         st.success("API key added", icon=":material/check_circle:")
     else:
         st.caption("No key yet — AI features are off until you add one.")
@@ -316,7 +335,6 @@ if st.session_state.analyzed and st.session_state.match:
 
     with tab_sugg:
         st.caption("Specific, gap-focused improvements written by the AI.")
-        key_ready = has_api_key(byok_key)
         if st.button("Generate suggestions", icon=":material/auto_awesome:",
                      disabled=not key_ready):
             with st.spinner("Asking the AI for improvements..."):
@@ -329,13 +347,12 @@ if st.session_state.analyzed and st.session_state.match:
             else:
                 st.error(res.message)
         if not key_ready:
-            st.info("Add your OpenAI key in the sidebar to enable this.")
+            st.info(key_hint)
         if st.session_state.suggestions:
             render_suggestions(st.session_state.suggestions)
 
     with tab_cover:
         st.caption("A tailored draft using only real details from your resume.")
-        key_ready = has_api_key(byok_key)
         name = st.text_input(
             "Your name (optional, for the letter)", max_chars=config.MAX_NAME_CHARS,
             placeholder="Type your name, then press Enter",
@@ -354,7 +371,7 @@ if st.session_state.analyzed and st.session_state.match:
             else:
                 st.error(res.message)
         if not key_ready:
-            st.info("Add your OpenAI key in the sidebar to enable this.")
+            st.info(key_hint)
         if st.session_state.cover_letter:
             letter = st.text_area("Cover letter (editable)", key="letter_text", height=420)
             letter_button()(data=letter, key="letter_download")
