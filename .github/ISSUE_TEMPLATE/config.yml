@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Faryaan-Khan/resume-matcher/security/policy
+    about: Please read the security policy first, and never post an API key.
+  - name: How the score works
+    url: https://github.com/Faryaan-Khan/resume-matcher#how-the-score-works
+    about: Check this before reporting a score you think is wrong.

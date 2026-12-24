@@ -1,0 +1,19 @@
+# Checks monthly for newer Python libraries and GitHub Actions, and opens a
+# pull request for each group. The Tests workflow runs on every one.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python-libraries:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
