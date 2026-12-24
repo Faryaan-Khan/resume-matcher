@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Libraries updated, which closes the known security holes in Pillow. A weekly check looks for new ones.
 - Uploads are limited to 10 MB and job descriptions to 20,000 characters.
 - Visitors no longer see code or file paths if something goes wrong.
-- The page loads nothing from other sites. The icon font used to come from Google.
+- The app's own page loads nothing from other sites. The icon font used to come from Google.
 
 ### Changed
 
