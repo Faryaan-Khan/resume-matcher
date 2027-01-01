@@ -1,9 +1,9 @@
-streamlit==1.68.0
+streamlit==1.69.0
 pdfplumber==0.11.11
 python-docx==1.2.0
 scikit-learn==1.9.1
-openai==3.74.1
-python-dotenv==1.2.4
+openai==3.76.1
+python-dotenv==1.2.5
 
 # Installed by the libraries above. These are the oldest versions without
 # known security holes that matter here.
